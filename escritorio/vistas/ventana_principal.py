@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from vistas.pantalla_citas import PantallaCitas
 from vistas.pantalla_inventario import PantallaInventario
 from vistas.pantalla_proximamente import PantallaProximamente
 from vistas.ventana_login import crear_marca
@@ -26,7 +27,10 @@ OPCIONES = [
     ("Vehículos", "◇"),
     ("Inventario", "▦"),
 ]
+INDICE_CITAS = 2
 INDICE_INVENTARIO = 4
+# Máximo de diálogos que se cierran al vencer la sesión (para no quedarse en un ciclo)
+MAXIMO_DIALOGOS = 10
 
 
 def iniciales(nombre):
@@ -48,16 +52,24 @@ class VentanaPrincipal(QMainWindow):
         self.cliente_api = cliente_api
         self.setWindowTitle("Taller Auto Green · Sistema administrativo")
         self.setMinimumSize(1100, 700)
-        # RN-13: cualquier 401 regresa al login
+        # RN-13: cualquier 401 regresa al login (una sola vez)
         self.cliente_api.al_vencer_sesion = self._al_vencer_sesion
+        self._sesion_vencida = False
 
         nombre = cliente_api.administrador.nombre if cliente_api.administrador else "Administrador"
 
-        self.pantallas = QStackedWidget()
-        for titulo, _icono in OPCIONES[:INDICE_INVENTARIO]:
-            self.pantallas.addWidget(PantallaProximamente(titulo))
+        # Una pantalla por opción del menú, en el mismo orden
+        self.pantalla_citas = PantallaCitas(cliente_api)
         self.pantalla_inventario = PantallaInventario(cliente_api)
-        self.pantallas.addWidget(self.pantalla_inventario)
+        self.pantallas = QStackedWidget()
+        for pantalla in (
+            PantallaProximamente("Resumen"),
+            PantallaProximamente("Clientes"),
+            self.pantalla_citas,
+            PantallaProximamente("Vehículos"),
+            self.pantalla_inventario,
+        ):
+            self.pantallas.addWidget(pantalla)
 
         derecha = QWidget()
         diseno_derecha = QVBoxLayout(derecha)
@@ -169,9 +181,15 @@ class VentanaPrincipal(QMainWindow):
         self.sesion_cerrada.emit()
 
     def _al_vencer_sesion(self, detalle):
-        # Si hay un diálogo abierto, se cierra primero
-        modal = QApplication.activeModalWidget()
-        if modal is not None and modal is not self:
+        # Solo la primera vez: las llamadas que sigan también responden 401
+        if self._sesion_vencida:
+            return
+        self._sesion_vencida = True
+        # Se cierran todos los diálogos abiertos, del de arriba al de abajo
+        for _vuelta in range(MAXIMO_DIALOGOS):
+            modal = QApplication.activeModalWidget()
+            if modal is None or modal is self or not hasattr(modal, "reject"):
+                break
             modal.reject()
         # Se avisa cuando termine lo que se está haciendo (después de manejar el error)
         QTimer.singleShot(0, lambda: self.sesion_vencida.emit(detalle))
