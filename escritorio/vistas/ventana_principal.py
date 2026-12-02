@@ -1,0 +1,177 @@
+# Ventana principal: barra lateral con el menú, barra superior con el administrador y
+# "Cerrar sesión", y las pantallas en un QStackedWidget.
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (
+    QApplication,
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from vistas.pantalla_inventario import PantallaInventario
+from vistas.pantalla_proximamente import PantallaProximamente
+from vistas.ventana_login import crear_marca
+
+# Mismo orden que el menú de la web. Los íconos son caracteres simples.
+OPCIONES = [
+    ("Resumen", "⌂"),
+    ("Clientes", "◎"),
+    ("Citas", "◷"),
+    ("Vehículos", "◇"),
+    ("Inventario", "▦"),
+]
+INDICE_INVENTARIO = 4
+
+
+def iniciales(nombre):
+    # "Rodolfo Urbina" → "RU"; "Administrador" → "AD"
+    palabras = nombre.split()
+    if not palabras:
+        return "?"
+    if len(palabras) == 1:
+        return palabras[0][:2].upper()
+    return (palabras[0][0] + palabras[1][0]).upper()
+
+
+class VentanaPrincipal(QMainWindow):
+    sesion_cerrada = Signal()
+    sesion_vencida = Signal(str)
+
+    def __init__(self, cliente_api, parent=None):
+        super().__init__(parent)
+        self.cliente_api = cliente_api
+        self.setWindowTitle("Taller Auto Green · Sistema administrativo")
+        self.setMinimumSize(1100, 700)
+        # RN-13: cualquier 401 regresa al login
+        self.cliente_api.al_vencer_sesion = self._al_vencer_sesion
+
+        nombre = cliente_api.administrador.nombre if cliente_api.administrador else "Administrador"
+
+        self.pantallas = QStackedWidget()
+        for titulo, _icono in OPCIONES[:INDICE_INVENTARIO]:
+            self.pantallas.addWidget(PantallaProximamente(titulo))
+        self.pantalla_inventario = PantallaInventario(cliente_api)
+        self.pantallas.addWidget(self.pantalla_inventario)
+
+        derecha = QWidget()
+        diseno_derecha = QVBoxLayout(derecha)
+        diseno_derecha.setContentsMargins(0, 0, 0, 0)
+        diseno_derecha.setSpacing(0)
+        diseno_derecha.addWidget(self._crear_barra_superior(nombre))
+        diseno_derecha.addWidget(self.pantallas, 1)
+
+        central = QWidget()
+        central.setObjectName("Fondo")
+        diseno = QHBoxLayout(central)
+        diseno.setContentsMargins(0, 0, 0, 0)
+        diseno.setSpacing(0)
+        diseno.addWidget(self._crear_barra_lateral(nombre))
+        diseno.addWidget(derecha, 1)
+        self.setCentralWidget(central)
+
+        # Al abrir, la opción marcada es Inventario (el Resumen llega después)
+        self.grupo.button(INDICE_INVENTARIO).setChecked(True)
+        self._mostrar(INDICE_INVENTARIO)
+
+    def _crear_barra_lateral(self, nombre):
+        barra = QFrame()
+        barra.setObjectName("BarraLateral")
+        barra.setFixedWidth(230)
+
+        titulo_menu = QLabel("MENÚ PRINCIPAL")
+        titulo_menu.setObjectName("MenuTitulo")
+
+        # Botones marcables: solo uno a la vez
+        self.grupo = QButtonGroup(self)
+        self.grupo.setExclusive(True)
+        menu = QVBoxLayout()
+        menu.setSpacing(4)
+        menu.addWidget(titulo_menu)
+        menu.addSpacing(6)
+        for indice, (texto, icono) in enumerate(OPCIONES):
+            boton = QPushButton(f"{icono}   {texto}")
+            boton.setObjectName("MenuOpcion")
+            boton.setCheckable(True)
+            boton.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.grupo.addButton(boton, indice)
+            menu.addWidget(boton)
+        self.grupo.idClicked.connect(self._mostrar)
+
+        circulo = QLabel(iniciales(nombre))
+        circulo.setObjectName("AdminIniciales")
+        circulo.setFixedSize(36, 36)
+        circulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        nombre_admin = QLabel(nombre)
+        nombre_admin.setObjectName("AdminNombre")
+        acceso = QLabel("Acceso interno")
+        acceso.setObjectName("AdminSub")
+        textos_admin = QVBoxLayout()
+        textos_admin.setSpacing(0)
+        textos_admin.addWidget(nombre_admin)
+        textos_admin.addWidget(acceso)
+        admin = QHBoxLayout()
+        admin.addWidget(circulo)
+        admin.addLayout(textos_admin, 1)
+
+        diseno = QVBoxLayout(barra)
+        diseno.setContentsMargins(16, 20, 16, 20)
+        diseno.addLayout(crear_marca())
+        diseno.addSpacing(16)
+        diseno.addWidget(self._separador())
+        diseno.addSpacing(20)
+        diseno.addLayout(menu)
+        diseno.addStretch(1)
+        diseno.addWidget(self._separador())
+        diseno.addSpacing(16)
+        diseno.addLayout(admin)
+        return barra
+
+    def _separador(self):
+        linea = QFrame()
+        linea.setObjectName("Separador")
+        return linea
+
+    def _crear_barra_superior(self, nombre):
+        barra = QFrame()
+        barra.setObjectName("BarraSuperior")
+        barra.setFixedHeight(64)
+
+        self.ubicacion = QLabel()
+        self.ubicacion.setObjectName("Ubicacion")
+        nombre_admin = QLabel(nombre)
+        nombre_admin.setObjectName("NombreAdmin")
+        salir = QPushButton("Cerrar sesión")
+        salir.setObjectName("BotonSecundario")
+        salir.setCursor(Qt.CursorShape.PointingHandCursor)
+        salir.clicked.connect(self.cerrar_sesion)
+
+        diseno = QHBoxLayout(barra)
+        diseno.setContentsMargins(28, 0, 28, 0)
+        diseno.addWidget(self.ubicacion)
+        diseno.addStretch(1)
+        diseno.addWidget(nombre_admin)
+        diseno.addSpacing(12)
+        diseno.addWidget(salir)
+        return barra
+
+    def _mostrar(self, indice):
+        self.pantallas.setCurrentIndex(indice)
+        self.ubicacion.setText(OPCIONES[indice][0])
+
+    def cerrar_sesion(self):
+        self.cliente_api.cerrar_sesion()
+        self.sesion_cerrada.emit()
+
+    def _al_vencer_sesion(self, detalle):
+        # Si hay un diálogo abierto, se cierra primero
+        modal = QApplication.activeModalWidget()
+        if modal is not None and modal is not self:
+            modal.reject()
+        # Se avisa cuando termine lo que se está haciendo (después de manejar el error)
+        QTimer.singleShot(0, lambda: self.sesion_vencida.emit(detalle))

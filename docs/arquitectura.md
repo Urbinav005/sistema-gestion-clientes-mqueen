@@ -3,14 +3,17 @@
 ## 1. Vista general
 
 ```
-┌──────────────────┐   HTTP + JSON    ┌───────────────────────────┐   SQL    ┌────────────────────┐
-│  React (Vite)    │ ───────────────> │  FastAPI                  │ ───────> │  PostgreSQL        │
-│  localhost:5173  │ <─────────────── │  localhost:8000/api       │ <─────── │  esquema "BD"      │
-└──────────────────┘                  └───────────────────────────┘          └────────────────────┘
+┌──────────────────────┐
+│  React (Vite)        │──┐
+│  localhost:5173      │  │  HTTP + JSON    ┌───────────────────────────┐   SQL    ┌────────────────────┐
+└──────────────────────┘  ├───────────────> │  FastAPI                  │ ───────> │  PostgreSQL        │
+┌──────────────────────┐  │ <────────────── │  localhost:8000/api       │ <─────── │  esquema "BD"      │
+│  PySide6 (escritorio)│──┘                 └───────────────────────────┘          └────────────────────┘
+└──────────────────────┘
 ```
 
 Son tres capas simples:
-1. El **frontend** solo muestra datos y llama a la API. No tiene reglas de negocio importantes; a lo mucho validaciones rápidas de formulario.
+1. Los **clientes** (la web en React y la aplicación de escritorio en PySide6) solo muestran datos y llaman a la misma API. No tienen reglas de negocio importantes; a lo mucho validaciones rápidas de formulario. Ninguno se conecta a la base directamente.
 2. El **backend** es donde viven las reglas de negocio (RN-xx). Recibe JSON, valida con Pydantic, aplica las reglas y usa SQLAlchemy.
 3. La **base de datos** guarda los datos y aplica algunas restricciones (CHECK, FK, UNIQUE).
 
@@ -83,7 +86,7 @@ Cada pieza incluye el campo `estado_stock` (`suficiente`, `bajo` o `critico`), c
 - `src/pages/`: una página por pantalla (Login, Inventario, FormularioRefaccion, Clientes, Citas…).
 - `src/components/`: piezas que se reutilizan (BarraLateral, TarjetaResumen, Etiqueta…).
 - **Mockups:** las pantallas siguen los mockups de Figma de `docs/diseno/mockups/` (01 a 08), con los ajustes de su `README.md`. Si el mockup muestra un dato que el sistema no guarda, se ajusta la pantalla, no la base.
-- **Estilo visual** (el de Figma; reemplaza al verde que se había planeado): marca "Taller Auto Green" con logo "AG" y el texto "Sistema administrativo", barra lateral azul oscuro `#172130`, acento naranja `#F56329`, fondo `#F5F7FA`, tarjetas blancas y fuente Inter.
+- **Estilo visual** (el de Figma; reemplaza al verde que se había planeado): marca "Taller Auto Green" con logo "AG" y el texto "Sistema administrativo", barra lateral azul oscuro `#172130`, acento naranja `#F56329`, fondo `#F5F7FA`, tarjetas blancas y fuente Inter. Los botones principales y los enlaces usan un naranja más oscuro, `#C2410C`, para que el texto tenga buen contraste (5.18:1 con blanco); el logo y las marcas que no son texto conservan `#F56329`.
 - **Sesión:** el token se guarda en `sessionStorage`: aguanta recargar la página y se pierde al cerrar la pestaña. Sin token, la única pantalla visible es el login. Si el backend responde `401`, el frontend borra el token y regresa al login.
 - **Orden de construcción:**
 
@@ -93,6 +96,24 @@ Cada pieza incluye el campo `estado_stock` (`suficiente`, `bajo` o `critico`), c
   | 6 | Clientes (03, 04), vehículos (07 y su registro) y citas (05, 06 y detalle / ticket) |
   | 6.5 | Resumen general (02) |
 
-## 6. Lo que NO se usa (a propósito)
+## 6. Aplicación de escritorio
+
+Está en `escritorio/`, con su propio entorno virtual (`escritorio/.venv`) y sus dependencias en `escritorio/requirements.txt`: `PySide6-Essentials` (Qt para Python, solo los módulos básicos) y `pytest`. Las peticiones HTTP se hacen con `urllib` de la biblioteca estándar.
+
+Se organiza en **MVC** con clases:
+
+| Capa | Carpeta | Qué contiene |
+|---|---|---|
+| Modelo | `modelos/` | `Administrador`, `Pieza` y `ResumenInventario` (`@dataclass`): convierten el JSON de la API en objetos; el dinero como `Decimal`. |
+| Controlador | `controladores/` | `ClienteApi` (todas las llamadas a la API, el token de la sesión y los errores como `ErrorApi`) y las validaciones rápidas de los formularios. |
+| Vista | `vistas/` | Ventanas, pantallas y componentes de PySide6, y la hoja de estilos con los mismos colores de la web. No llaman a la red: usan el controlador. |
+
+- **Mismas reglas:** no repite reglas de negocio. Los niveles de stock (RN-16), los conteos y los errores vienen de la API; los textos de las validaciones rápidas son los mismos de la web.
+- **Sesión:** el token vive solo en memoria. Si la API responde `401` fuera del login, se borra la sesión y se regresa a la ventana de acceso con el aviso.
+- **Pruebas:** las del cliente de la API reciben una función `enviar` falsa en lugar de la red, así que no necesitan el backend encendido.
+- **Pantallas:** acceso e inventario (con alta y edición en una ventana de diálogo). Clientes, vehículos, citas y resumen muestran "disponible próximamente".
+- **Accesibilidad:** botones principales y enlaces con el naranja `#C2410C` (contraste 5.18:1 con blanco), igual que en la web. El logo conserva `#F56329`.
+
+## 7. Lo que NO se usa (a propósito)
 
 Docker, Redux, TypeScript, Alembic, microservicios ni librerías de componentes pesadas. Se podrían agregar después si el equipo lo decide, y con aprobación.

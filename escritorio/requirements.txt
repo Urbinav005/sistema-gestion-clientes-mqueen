@@ -1,0 +1,3 @@
+# Dependencias de la aplicación de escritorio (entorno virtual propio: escritorio/.venv)
+PySide6-Essentials>=6.8,<7
+pytest>=8

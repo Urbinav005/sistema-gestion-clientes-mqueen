@@ -5,7 +5,8 @@
   --barra: #172130;
   --barra-activa: #243045;
   --acento: #f56329;
-  --acento-oscuro: #dc5420;
+  --acento-texto: #c2410c;
+  --acento-texto-oscuro: #9a3412;
   --fondo: #f5f7fa;
   --tarjeta: #ffffff;
   --tabla-encabezado: #f7fafc;
@@ -68,12 +69,12 @@ p {
 }
 
 .boton-principal {
-  background: var(--acento);
+  background: var(--acento-texto);
   color: #ffffff;
 }
 
 .boton-principal:hover:not(:disabled) {
-  background: var(--acento-oscuro);
+  background: var(--acento-texto-oscuro);
 }
 
 .boton-secundario {
@@ -98,7 +99,7 @@ p {
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: var(--acento);
+  color: var(--acento-texto);
   text-decoration: none;
   cursor: pointer;
 }
@@ -809,7 +810,7 @@ textarea:focus {
 .semana-dia.elegido {
   background: #feefe7;
   border-color: #feefe7;
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 
 .semana-dia-nombre {
@@ -824,7 +825,7 @@ textarea:focus {
 
 .semana-dia-hoy {
   align-self: flex-end;
-  color: var(--acento);
+  color: var(--acento-texto);
   font-size: 11px;
   font-weight: 600;
 }
@@ -963,7 +964,7 @@ textarea:focus {
 
 .tono-naranja {
   background: #fff0e5;
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 
 .resumen-columnas {
