@@ -11,7 +11,8 @@ Repositorio del equipo para el proyecto integrador de la asignatura **Proyecto I
 Aplicación web para el **Taller Mecánico Auto Green** que gestiona el inventario de refacciones y lo relaciona con clientes, vehículos y citas de servicio. Solo hay un tipo de usuario: el administrador.
 
 - **Backend:** Python, FastAPI, SQLAlchemy y PostgreSQL. Está en `backend/`.
-- **Frontend:** React con Vite. Está en `frontend/`.
+- **Frontend web:** React con Vite. Está en `frontend/`.
+- **Aplicación de escritorio:** Python con PySide6. Está en `escritorio/`. Usa la misma API que la web.
 - **Documentación técnica:** en `docs/`.
 
 ## Integrantes y roles
@@ -47,6 +48,7 @@ Trabajamos con la metodología ágil **Scrum**, organizando el trabajo en sprint
 - `/portafolio`: documentos y evidencias de las actividades (por ejemplo, el acta de integración del equipo).
 - `/backend`: la API del sistema (`app/`) y sus pruebas automáticas (`tests/`).
 - `/frontend`: la aplicación web en React (`src/`): páginas, componentes y llamadas a la API.
+- `/escritorio`: la aplicación de escritorio en Python (PySide6), organizada en `modelos/`, `controladores/` y `vistas/` (MVC), con sus pruebas en `tests/`.
 - `/docs`: documentación técnica.
   - `database.md`: modelo de datos y reglas de negocio (RN-01 a RN-16).
   - `requisitos.md`: requisitos funcionales y su trazabilidad.
@@ -131,6 +133,30 @@ Abre http://localhost:5173 e inicia sesión con el usuario y la contraseña del 
 - Están listas todas las pantallas: acceso, resumen general (la pantalla de inicio), clientes, vehículos (con su historial), agenda de citas (con el detalle y el ticket de cada cita) e inventario.
 - Otros comandos: `npm run build` (genera la versión final en `frontend/dist/`) y `npm run lint` (revisa el código).
 
+## Cómo usar la aplicación de escritorio (Windows, PowerShell)
+
+Es otra forma de usar el sistema, escrita en Python con PySide6. Habla con la misma API que la web, así que los datos y los mensajes de error son los mismos.
+
+Requisitos:
+
+- Python 3.11 o superior.
+- El backend encendido en http://localhost:8000 y el administrador ya creado.
+
+La aplicación tiene su propio entorno virtual, separado del backend. En otra terminal, desde la raíz del repositorio:
+
+```powershell
+cd escritorio
+python -m venv .venv                 # solo la primera vez
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt      # solo la primera vez
+python main.py
+```
+
+- Se abre la ventana de acceso; se entra con el usuario y la contraseña del administrador.
+- Por ahora está lista la pantalla de inventario (lista, búsqueda, filtro, alta, edición y eliminación). Las demás opciones del menú muestran un aviso de "disponible próximamente".
+- La sesión vive solo mientras la aplicación está abierta: al cerrarla hay que volver a iniciar sesión.
+- Si la API corre en otra dirección, se indica con la variable de entorno `MQUEEN_API` (por ejemplo `$env:MQUEEN_API = "http://localhost:8000/api"`).
+
 ## Pruebas
 
 Desde `backend/`, con el entorno virtual activado:
@@ -140,6 +166,14 @@ pytest
 ```
 
 Las pruebas usan la base local, pero corren dentro de una transacción que se deshace: no dejan datos guardados.
+
+Desde `escritorio/`, con su entorno virtual activado:
+
+```powershell
+pytest
+```
+
+Estas pruebas no abren ventanas ni usan la red: revisan el cliente de la API (con respuestas simuladas), los modelos, las validaciones y los formatos.
 
 ## Problemas comunes
 
