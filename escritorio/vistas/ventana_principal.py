@@ -15,8 +15,10 @@ from PySide6.QtWidgets import (
 )
 
 from vistas.pantalla_citas import PantallaCitas
+from vistas.pantalla_clientes import PantallaClientes
 from vistas.pantalla_inventario import PantallaInventario
 from vistas.pantalla_proximamente import PantallaProximamente
+from vistas.pantalla_vehiculos import PantallaVehiculos
 from vistas.ventana_login import crear_marca
 
 # Mismo orden que el menú de la web. Los íconos son caracteres simples.
@@ -27,8 +29,14 @@ OPCIONES = [
     ("Vehículos", "◇"),
     ("Inventario", "▦"),
 ]
+INDICE_RESUMEN = 0
+INDICE_CLIENTES = 1
 INDICE_CITAS = 2
+INDICE_VEHICULOS = 3
 INDICE_INVENTARIO = 4
+# Nombres que usan las pantallas en la señal ir_a
+INDICES = {"resumen": INDICE_RESUMEN, "clientes": INDICE_CLIENTES, "citas": INDICE_CITAS,
+           "vehiculos": INDICE_VEHICULOS, "inventario": INDICE_INVENTARIO}
 # Máximo de diálogos que se cierran al vencer la sesión (para no quedarse en un ciclo)
 MAXIMO_DIALOGOS = 10
 
@@ -59,17 +67,22 @@ class VentanaPrincipal(QMainWindow):
         nombre = cliente_api.administrador.nombre if cliente_api.administrador else "Administrador"
 
         # Una pantalla por opción del menú, en el mismo orden
+        self.pantalla_clientes = PantallaClientes(cliente_api)
         self.pantalla_citas = PantallaCitas(cliente_api)
+        self.pantalla_vehiculos = PantallaVehiculos(cliente_api)
         self.pantalla_inventario = PantallaInventario(cliente_api)
         self.pantallas = QStackedWidget()
         for pantalla in (
             PantallaProximamente("Resumen"),
-            PantallaProximamente("Clientes"),
+            self.pantalla_clientes,
             self.pantalla_citas,
-            PantallaProximamente("Vehículos"),
+            self.pantalla_vehiculos,
             self.pantalla_inventario,
         ):
             self.pantallas.addWidget(pantalla)
+
+        # Navegación entre pantallas: de un cliente a sus vehículos
+        self.pantalla_clientes.ver_vehiculos_de.connect(self._ver_vehiculos_de)
 
         derecha = QWidget()
         diseno_derecha = QVBoxLayout(derecha)
@@ -175,6 +188,15 @@ class VentanaPrincipal(QMainWindow):
     def _mostrar(self, indice):
         self.pantallas.setCurrentIndex(indice)
         self.ubicacion.setText(OPCIONES[indice][0])
+
+    def ir_a(self, indice):
+        """Cambia de pantalla como si se hubiera dado clic en el menú."""
+        self.grupo.button(indice).setChecked(True)
+        self._mostrar(indice)
+
+    def _ver_vehiculos_de(self, id_cliente, nombre):
+        self.pantalla_vehiculos.filtrar_por_cliente(id_cliente, nombre)
+        self.ir_a(INDICE_VEHICULOS)
 
     def cerrar_sesion(self):
         self.cliente_api.cerrar_sesion()

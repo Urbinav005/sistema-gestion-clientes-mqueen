@@ -1,10 +1,21 @@
 # Ventana modal para agendar o editar una cita (como el mockup 06). Al agendar se elige
 # cliente y vehículo; la fecha se manda en hora local y sin zona, pegando textos.
 from PySide6.QtCore import QDate, QTime
-from PySide6.QtWidgets import QComboBox, QDateEdit, QLabel, QLineEdit, QPlainTextEdit, QTimeEdit
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDateEdit,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QTimeEdit,
+    QWidget,
+)
 
 from controladores.validaciones import revisar_cita
-from vistas.componentes import DialogoBase
+from vistas.componentes import DialogoBase, boton
+from vistas.dialogo_vehiculo import DialogoVehiculo
 from vistas.formato import fecha_hora_para_api
 
 LARGO_MOTIVO = 255
@@ -39,8 +50,15 @@ class DialogoCita(DialogoBase):
             self.vehiculo.setEnabled(False)
             self.cliente.currentIndexChanged.connect(self._cargar_vehiculos)
 
-        self.sin_vehiculos = QLabel("Este cliente no tiene vehículos registrados.")
-        self.sin_vehiculos.setObjectName("Ayuda")
+        # Si el cliente no tiene vehículos: aviso y botón para registrar uno
+        self.sin_vehiculos = QWidget()
+        aviso = QLabel("Este cliente no tiene vehículos registrados.")
+        aviso.setObjectName("Ayuda")
+        fila_aviso = QHBoxLayout(self.sin_vehiculos)
+        fila_aviso.setContentsMargins(0, 0, 0, 0)
+        fila_aviso.addWidget(aviso)
+        fila_aviso.addWidget(boton("Registrar vehículo", "BotonEnlace", self._registrar_vehiculo))
+        fila_aviso.addStretch(1)
         self.sin_vehiculos.hide()
 
         self.fecha = QDateEdit(QDate.currentDate())
@@ -98,6 +116,11 @@ class DialogoCita(DialogoBase):
         # Si solo tiene uno, queda elegido
         if len(vehiculos) == 1:
             self.vehiculo.setCurrentIndex(1)
+
+    def _registrar_vehiculo(self):
+        dialogo = DialogoVehiculo(self.cliente_api, id_cliente=self.cliente.currentData(), parent=self)
+        if dialogo.exec() == QDialog.DialogCode.Accepted:
+            self._cargar_vehiculos()
 
     def _llenar(self, ticket):
         # Fecha y hora salen del datetime tal cual (hora local, sin zona)
