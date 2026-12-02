@@ -153,7 +153,8 @@ python main.py
 ```
 
 - Se abre la ventana de acceso; se entra con el usuario y la contraseña del administrador.
-- Por ahora está lista la pantalla de inventario (lista, búsqueda, filtro, alta, edición y eliminación). Las demás opciones del menú muestran un aviso de "disponible próximamente".
+- Están listas todas las pantallas, igual que en la web: resumen general (la pantalla de inicio), clientes, vehículos (con su historial), agenda de citas (con el detalle, las refacciones usadas y la impresión del ticket) e inventario. Los formularios y el detalle de cada cita se abren en ventanas de diálogo.
+- Para guardar un ticket como PDF, en "Imprimir ticket" elige la impresora "Microsoft Print to PDF".
 - La sesión vive solo mientras la aplicación está abierta: al cerrarla hay que volver a iniciar sesión.
 - Si la API corre en otra dirección, se indica con la variable de entorno `MQUEEN_API` (por ejemplo `$env:MQUEEN_API = "http://localhost:8000/api"`).
 

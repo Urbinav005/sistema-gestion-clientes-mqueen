@@ -104,14 +104,16 @@ Se organiza en **MVC** con clases:
 
 | Capa | Carpeta | Qué contiene |
 |---|---|---|
-| Modelo | `modelos/` | `Administrador`, `Pieza` y `ResumenInventario` (`@dataclass`): convierten el JSON de la API en objetos; el dinero como `Decimal`. |
+| Modelo | `modelos/` | `Administrador`, `Pieza`, `ResumenInventario`, `Cliente`, `Vehiculo`, `Cita`, `Ticket` y `ResumenGeneral` (`@dataclass`): convierten el JSON de la API en objetos; el dinero como `Decimal` y las fechas como `datetime` sin zona (hora local, igual que la API). |
 | Controlador | `controladores/` | `ClienteApi` (todas las llamadas a la API, el token de la sesión y los errores como `ErrorApi`) y las validaciones rápidas de los formularios. |
 | Vista | `vistas/` | Ventanas, pantallas y componentes de PySide6, y la hoja de estilos con los mismos colores de la web. No llaman a la red: usan el controlador. |
 
 - **Mismas reglas:** no repite reglas de negocio. Los niveles de stock (RN-16), los conteos y los errores vienen de la API; los textos de las validaciones rápidas son los mismos de la web.
 - **Sesión:** el token vive solo en memoria. Si la API responde `401` fuera del login, se borra la sesión y se regresa a la ventana de acceso con el aviso.
 - **Pruebas:** las del cliente de la API reciben una función `enviar` falsa en lugar de la red, así que no necesitan el backend encendido.
-- **Pantallas:** acceso e inventario (con alta y edición en una ventana de diálogo). Clientes, vehículos, citas y resumen muestran "disponible próximamente".
+- **Pantallas** (las mismas de la web): acceso, resumen general (la de inicio), clientes, vehículos, agenda de citas e inventario. Los formularios (refacción, cliente, vehículo y cita), el detalle de cada cita con su ticket y el historial de un vehículo se abren como ventanas de diálogo. El ticket se imprime con `QtPrintSupport` (incluido en `PySide6-Essentials`); con "Microsoft Print to PDF" se guarda como PDF.
+- **Fechas:** se mandan pegando textos (`fecha + "T" + hora + ":00"`), en hora local y sin zona; la semana de la agenda se calcula con `date` de Python.
+- **Navegación:** las pantallas avisan con señales de Qt (por ejemplo, del Resumen a la agenda, o de un cliente a sus vehículos) y la ventana principal cambia de opción en el menú.
 - **Accesibilidad:** botones principales y enlaces con el naranja `#C2410C` (contraste 5.18:1 con blanco), igual que en la web. El logo conserva `#F56329`.
 
 ## 7. Lo que NO se usa (a propósito)

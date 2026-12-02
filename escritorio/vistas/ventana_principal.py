@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from vistas.pantalla_citas import PantallaCitas
 from vistas.pantalla_clientes import PantallaClientes
 from vistas.pantalla_inventario import PantallaInventario
-from vistas.pantalla_proximamente import PantallaProximamente
+from vistas.pantalla_resumen import PantallaResumen
 from vistas.pantalla_vehiculos import PantallaVehiculos
 from vistas.ventana_login import crear_marca
 
@@ -67,13 +67,14 @@ class VentanaPrincipal(QMainWindow):
         nombre = cliente_api.administrador.nombre if cliente_api.administrador else "Administrador"
 
         # Una pantalla por opción del menú, en el mismo orden
+        self.pantalla_resumen = PantallaResumen(cliente_api)
         self.pantalla_clientes = PantallaClientes(cliente_api)
         self.pantalla_citas = PantallaCitas(cliente_api)
         self.pantalla_vehiculos = PantallaVehiculos(cliente_api)
         self.pantalla_inventario = PantallaInventario(cliente_api)
         self.pantallas = QStackedWidget()
         for pantalla in (
-            PantallaProximamente("Resumen"),
+            self.pantalla_resumen,
             self.pantalla_clientes,
             self.pantalla_citas,
             self.pantalla_vehiculos,
@@ -81,7 +82,8 @@ class VentanaPrincipal(QMainWindow):
         ):
             self.pantallas.addWidget(pantalla)
 
-        # Navegación entre pantallas: de un cliente a sus vehículos
+        # Navegación entre pantallas: del Resumen a otra pantalla, y de un cliente a sus vehículos
+        self.pantalla_resumen.ir_a.connect(lambda nombre: self.ir_a(INDICES[nombre]))
         self.pantalla_clientes.ver_vehiculos_de.connect(self._ver_vehiculos_de)
 
         derecha = QWidget()
@@ -100,9 +102,9 @@ class VentanaPrincipal(QMainWindow):
         diseno.addWidget(derecha, 1)
         self.setCentralWidget(central)
 
-        # Al abrir, la opción marcada es Inventario (el Resumen llega después)
-        self.grupo.button(INDICE_INVENTARIO).setChecked(True)
-        self._mostrar(INDICE_INVENTARIO)
+        # Al abrir, la pantalla de inicio es el Resumen
+        self.grupo.button(INDICE_RESUMEN).setChecked(True)
+        self._mostrar(INDICE_RESUMEN)
 
     def _crear_barra_lateral(self, nombre):
         barra = QFrame()
