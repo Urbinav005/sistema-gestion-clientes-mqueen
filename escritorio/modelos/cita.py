@@ -3,22 +3,26 @@
 from datetime import datetime
 from decimal import Decimal
 
+from modelos.entidad import Entidad
 from modelos.vehiculo import VehiculoCorto
 
 # RN-06: la única lista de estados de cita del escritorio
 ESTADOS_CITA = ("Pendiente", "En proceso", "Terminada", "Cancelada")
 FORMATO_FECHA_API = "%Y-%m-%dT%H:%M:%S"
+# El Modelo no depende de la Vista: arma su propio texto de fecha
+MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
 def decimal_o_none(valor):
     return None if valor is None else Decimal(str(valor))
 
 
-class Cita:
+# HERENCIA: Cita hereda de Entidad (clase padre abstracta)
+class Cita(Entidad):
     def __init__(self, id_cita, id_vehiculo, fecha, motivo, estado="Pendiente",
                  costo_mano_obra=None, vehiculo=None, total=None):
-        # Los ids no tienen setter: no se pueden cambiar
-        self.__id_cita = None if id_cita is None else int(id_cita)
+        # Los ids no tienen setter: no se pueden cambiar (el de la cita lo guarda Entidad)
+        super().__init__(id_cita)
         self.__id_vehiculo = None if id_vehiculo is None else int(id_vehiculo)
         self.fecha = fecha
         self.motivo = motivo
@@ -30,7 +34,7 @@ class Cita:
 
     @property
     def id_cita(self):
-        return self.__id_cita
+        return self.id
 
     @property
     def id_vehiculo(self):
@@ -86,6 +90,7 @@ class Cita:
     def total(self):
         return self.__total
 
+    # POLIMORFISMO: sobrescribe desde_json() de Entidad
     @classmethod
     def desde_json(cls, datos):
         return cls(
@@ -99,6 +104,7 @@ class Cita:
             Decimal(str(datos["total"])),
         )
 
+    # POLIMORFISMO: sobrescribe a_diccionario() de Entidad
     def a_diccionario(self):
         """Lo que se manda a la API: fecha sin zona y costo como texto. id_vehiculo solo al crear."""
         datos = {
@@ -109,6 +115,13 @@ class Cita:
         if self.id_vehiculo is not None:
             datos["id_vehiculo"] = self.id_vehiculo
         return datos
+
+    # POLIMORFISMO: sobrescribe describir() de Entidad
+    def describir(self):
+        f = self.fecha
+        cuando = f"{f.day} {MESES_CORTOS[f.month - 1]} {f.year} {f.hour:02d}:{f.minute:02d}"
+        numero = f"Cita #{self.id_cita}" if self.id_cita is not None else "Cita nueva"
+        return f"{numero} · {cuando} · {self.estado}"
 
 
 class RenglonTicket:

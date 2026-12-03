@@ -234,6 +234,7 @@ def llamar_api(funcion, mensaje, *argumentos):
         return False, error
 
 
+# HERENCIA: DialogoBase hereda de QDialog; DialogoCita, DialogoCliente y DialogoVehiculo heredan de él
 class DialogoBase(QDialog):
     """Ventana modal con título, subtítulo, un Mensaje y una rejilla de campos con su error debajo."""
 
@@ -283,7 +284,11 @@ class DialogoBase(QDialog):
             etiqueta_ayuda.setObjectName("Ayuda")
             self.rejilla.addWidget(etiqueta_ayuda, fila + 3, columna, 1, columnas)
 
-    def agregar_botones(self, texto_guardar, funcion, nota=None):
+    def guardar(self):
+        """Cada formulario hijo sobrescribe este método con su propio guardado."""
+        raise NotImplementedError("Cada diálogo hijo debe sobrescribir guardar()")
+
+    def agregar_botones(self, texto_guardar, nota=None):
         """Nota opcional al pie, "Cancelar" y el botón principal. Devuelve el botón principal."""
         if nota:
             etiqueta = QLabel(nota)
@@ -291,7 +296,8 @@ class DialogoBase(QDialog):
             self.diseno.addSpacing(8)
             self.diseno.addWidget(etiqueta)
         cancelar = boton("Cancelar", "BotonSecundario", self.reject)
-        guardar = boton(texto_guardar, "BotonPrincipal", funcion)
+        # POLIMORFISMO: el botón llama a self.guardar(), que cada hija sobrescribe
+        guardar = boton(texto_guardar, "BotonPrincipal", self.guardar)
         guardar.setDefault(True)
         fila = QHBoxLayout()
         fila.addStretch(1)

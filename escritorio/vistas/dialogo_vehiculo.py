@@ -12,6 +12,7 @@ def entero_opcional(texto):
     return None if limpio == "" else int(limpio)
 
 
+# HERENCIA: DialogoVehiculo hereda de DialogoBase
 class DialogoVehiculo(DialogoBase):
     def __init__(self, cliente_api, vehiculo=None, id_cliente=None, parent=None):
         self.vehiculo = vehiculo
@@ -42,7 +43,7 @@ class DialogoVehiculo(DialogoBase):
         self.agregar_campo(8, 0, "Modelo", self.modelo, "modelo")
         self.agregar_campo(8, 1, "Año", self.anio, "anio", "Opcional.")
         self.agregar_campo(12, 0, "Kilometraje", self.kilometraje, "kilometraje", "Opcional.")
-        self.guardar_boton = self.agregar_botones("Guardar vehículo", self.guardar)
+        self.guardar_boton = self.agregar_botones("Guardar vehículo")
 
         correcto, clientes = self.llamar(self.cliente_api.listar_clientes)
         if correcto:
@@ -59,6 +60,7 @@ class DialogoVehiculo(DialogoBase):
         if id_cliente is not None:
             self.cliente.setCurrentIndex(max(self.cliente.findData(id_cliente), 0))
 
+    # POLIMORFISMO: sobrescribe guardar() de DialogoBase
     def guardar(self):
         campos = {
             "id_cliente": self.cliente.currentData(),

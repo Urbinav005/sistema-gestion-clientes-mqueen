@@ -6,6 +6,7 @@ from controladores.validaciones import revisar_cliente
 from vistas.componentes import DialogoBase
 
 
+# HERENCIA: DialogoCliente hereda de DialogoBase
 class DialogoCliente(DialogoBase):
     def __init__(self, cliente_api, cliente=None, parent=None):
         self.cliente = cliente
@@ -34,13 +35,14 @@ class DialogoCliente(DialogoBase):
         self.agregar_campo(4, 0, "Correo electrónico", self.correo, "correo", "Opcional.")
 
         nota = None if es_edicion else "Después de guardar podrás registrar los vehículos del cliente."
-        self.guardar_boton = self.agregar_botones("Guardar cliente", self.guardar, nota)
+        self.guardar_boton = self.agregar_botones("Guardar cliente", nota)
 
         if es_edicion:
             self.nombre.setText(cliente.nombre)
             self.telefono.setText(cliente.telefono)
             self.correo.setText(cliente.correo or "")
 
+    # POLIMORFISMO: sobrescribe guardar() de DialogoBase
     def guardar(self):
         campos = {"nombre": self.nombre.text(), "telefono": self.telefono.text()}
         errores = revisar_cliente(campos)

@@ -22,6 +22,7 @@ LARGO_MOTIVO = 255
 ESTADOS_CERRADOS = ("Terminada", "Cancelada")
 
 
+# HERENCIA: DialogoCita hereda de DialogoBase
 class DialogoCita(DialogoBase):
     def __init__(self, cliente_api, ticket=None, parent=None):
         self.ticket = ticket
@@ -82,7 +83,7 @@ class DialogoCita(DialogoBase):
         self.agregar_campo(12, 0, "Costo de mano de obra (MXN)", self.costo, "costo_mano_obra")
 
         nota = None if es_edicion else "La cita quedará registrada como Pendiente."
-        self.guardar_boton = self.agregar_botones("Guardar cita", self.guardar, nota)
+        self.guardar_boton = self.agregar_botones("Guardar cita", nota)
 
         if es_edicion:
             self._llenar(ticket)
@@ -138,6 +139,7 @@ class DialogoCita(DialogoBase):
 
     # ---------- Guardar ----------
 
+    # POLIMORFISMO: sobrescribe guardar() de DialogoBase
     def guardar(self):
         es_edicion = self.ticket is not None
         campos = {

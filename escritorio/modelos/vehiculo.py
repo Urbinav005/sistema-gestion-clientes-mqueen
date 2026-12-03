@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from modelos.cliente import ClienteCorto
+from modelos.entidad import Entidad
 
 ANIO_MINIMO = 1950
 ANIO_MAXIMO = 2100
@@ -19,12 +20,13 @@ def _texto_obligatorio(valor, mensaje):
     return valor
 
 
-class VehiculoCorto:
+# HERENCIA: VehiculoCorto hereda de Entidad (clase padre abstracta)
+class VehiculoCorto(Entidad):
     """El vehículo que viene dentro de una cita, con su cliente."""
 
     def __init__(self, id_vehiculo, placas, marca, modelo, anio, cliente):
-        # El id no tiene setter: no se puede cambiar
-        self.__id_vehiculo = None if id_vehiculo is None else int(id_vehiculo)
+        # El id lo guarda Entidad y no tiene setter: no se puede cambiar
+        super().__init__(id_vehiculo)
         self.placas = placas
         self.marca = marca
         self.modelo = modelo
@@ -34,7 +36,7 @@ class VehiculoCorto:
 
     @property
     def id_vehiculo(self):
-        return self.__id_vehiculo
+        return self.id
 
     @property
     def placas(self):
@@ -75,6 +77,7 @@ class VehiculoCorto:
     def cliente(self):
         return self.__cliente
 
+    # POLIMORFISMO: sobrescribe desde_json() de Entidad
     @classmethod
     def desde_json(cls, datos):
         return cls(
@@ -86,7 +89,16 @@ class VehiculoCorto:
             ClienteCorto.desde_json(datos["cliente"]),
         )
 
+    # POLIMORFISMO: sobrescribe a_diccionario() de Entidad
+    def a_diccionario(self):
+        return {"placas": self.placas, "marca": self.marca, "modelo": self.modelo, "anio": self.anio}
 
+    # POLIMORFISMO: sobrescribe describir() de Entidad
+    def describir(self):
+        return f"{self.placas} · {self.marca} {self.modelo}"
+
+
+# HERENCIA: Vehiculo hereda de VehiculoCorto (y este de Entidad): herencia de varios niveles
 class Vehiculo(VehiculoCorto):
     """Un vehículo completo: lo de VehiculoCorto más su cliente, kilometraje y última visita."""
 
@@ -126,6 +138,7 @@ class Vehiculo(VehiculoCorto):
         # Fecha de la cita más reciente En proceso o Terminada (la calcula el backend)
         return self.__ultima_visita
 
+    # POLIMORFISMO: vuelve a sobrescribir desde_json() de VehiculoCorto
     @classmethod
     def desde_json(cls, datos):
         return cls(
@@ -141,13 +154,16 @@ class Vehiculo(VehiculoCorto):
             fecha_o_none(datos.get("ultima_visita")),
         )
 
+    # POLIMORFISMO: vuelve a sobrescribir a_diccionario() de VehiculoCorto (agrega cliente y kilometraje)
     def a_diccionario(self):
         """Lo que se manda a la API al guardar un vehículo."""
-        return {
-            "id_cliente": self.id_cliente,
-            "placas": self.placas,
-            "marca": self.marca,
-            "modelo": self.modelo,
-            "anio": self.anio,
-            "kilometraje": self.kilometraje,
-        }
+        datos = {"id_cliente": self.id_cliente}
+        datos.update(super().a_diccionario())
+        datos["kilometraje"] = self.kilometraje
+        return datos
+
+    # POLIMORFISMO: vuelve a sobrescribir describir() de VehiculoCorto
+    def describir(self):
+        anio = f" {self.anio}" if self.anio else ""
+        duenio = f" (de {self.cliente.nombre})" if self.cliente is not None else ""
+        return f"{self.placas} · {self.marca} {self.modelo}{anio}{duenio}"

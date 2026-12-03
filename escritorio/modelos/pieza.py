@@ -2,16 +2,19 @@
 # Atributos privados; los setters validan RN-03 y RN-04. El dinero es Decimal, nunca float.
 from decimal import Decimal
 
+from modelos.entidad import Entidad
+
 
 def _entero(valor):
     """True si es un int de verdad (bool no cuenta)."""
     return isinstance(valor, int) and not isinstance(valor, bool)
 
 
-class Pieza:
+# HERENCIA: Pieza hereda de Entidad (clase padre abstracta)
+class Pieza(Entidad):
     def __init__(self, id_pieza, nombre, descripcion, cantidad, stock_minimo, precio_unitario, estado_stock=None):
-        # El id no tiene setter: no se puede cambiar
-        self.__id_pieza = None if id_pieza is None else int(id_pieza)
+        # El id lo guarda Entidad y no tiene setter: no se puede cambiar
+        super().__init__(id_pieza)
         # Se asigna a través de los setters para que también validen al crear
         self.nombre = nombre
         self.descripcion = descripcion
@@ -25,7 +28,7 @@ class Pieza:
 
     @property
     def id_pieza(self):
-        return self.__id_pieza
+        return self.id
 
     @property
     def nombre(self):
@@ -97,6 +100,7 @@ class Pieza:
 
     # ---------- Conversión ----------
 
+    # POLIMORFISMO: sobrescribe desde_json() de Entidad
     @classmethod
     def desde_json(cls, datos):
         """Crea una Pieza a partir del diccionario que manda la API."""
@@ -110,6 +114,7 @@ class Pieza:
             datos.get("estado_stock"),
         )
 
+    # POLIMORFISMO: sobrescribe a_diccionario() de Entidad
     def a_diccionario(self):
         """Lo que se manda a la API: el precio va como texto, nunca como float."""
         return {
@@ -119,6 +124,11 @@ class Pieza:
             "stock_minimo": self.stock_minimo,
             "precio_unitario": str(self.precio_unitario),
         }
+
+    # POLIMORFISMO: sobrescribe describir() de Entidad
+    def describir(self):
+        unidad = "pieza" if self.cantidad == 1 else "piezas"
+        return f"{self.nombre} ({self.cantidad} {unidad})"
 
 
 class ResumenInventario:

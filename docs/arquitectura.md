@@ -104,8 +104,8 @@ Se organiza en **MVC** con clases:
 
 | Capa | Carpeta | Qué contiene |
 |---|---|---|
-| Modelo | `modelos/` | `Administrador`, `Pieza`, `ResumenInventario`, `Cliente`, `Vehiculo`, `Cita`, `Ticket` y `ResumenGeneral` (`@dataclass`): convierten el JSON de la API en objetos; el dinero como `Decimal` y las fechas como `datetime` sin zona (hora local, igual que la API). |
-| Controlador | `controladores/` | `ClienteApi` (todas las llamadas a la API, el token de la sesión y los errores como `ErrorApi`) y las validaciones rápidas de los formularios. |
+| Modelo | `modelos/` | Las entidades (`Pieza`, `Cliente`, `Vehiculo`, `Cita`…) con atributos privados, getters y setters que validan reglas (RN-03, RN-04, RN-06), y `acceso_datos.py` con `ClienteApi`, la única clase que habla con la API (el token de la sesión y los errores como `ErrorApi`). El dinero como `Decimal` y las fechas como `datetime` sin zona (hora local, igual que la API). |
+| Controlador | `controladores/` | Las validaciones rápidas de los formularios. |
 | Vista | `vistas/` | Ventanas, pantallas y componentes de PySide6, y la hoja de estilos con los mismos colores de la web. No llaman a la red: usan el controlador. |
 
 - **Mismas reglas:** no repite reglas de negocio. Los niveles de stock (RN-16), los conteos y los errores vienen de la API; los textos de las validaciones rápidas son los mismos de la web.
@@ -115,6 +115,19 @@ Se organiza en **MVC** con clases:
 - **Fechas:** se mandan pegando textos (`fecha + "T" + hora + ":00"`), en hora local y sin zona; la semana de la agenda se calcula con `date` de Python.
 - **Navegación:** las pantallas avisan con señales de Qt (por ejemplo, del Resumen a la agenda, o de un cliente a sus vehículos) y la ventana principal cambia de opción en el menú.
 - **Accesibilidad:** botones principales y enlaces con el naranja `#C2410C` (contraste 5.18:1 con blanco), igual que en la web. El logo conserva `#F56329`.
+
+### Herencia y polimorfismo
+
+Las clases se marcan en el código con los comentarios `# HERENCIA` y `# POLIMORFISMO`.
+
+| Jerarquía | Clases hijas | Métodos que sobrescriben | Archivo |
+|---|---|---|---|
+| `Entidad` (clase abstracta, `ABC`) | `Pieza`, `ClienteCorto` → `Cliente`, `VehiculoCorto` → `Vehiculo` y `Cita` | `desde_json()`, `a_diccionario()` y `describir()`. `Cliente` y `Vehiculo` vuelven a sobrescribir lo de su padre "corto" (herencia de varios niveles) | `modelos/entidad.py` y un archivo por entidad en `modelos/` |
+| `DialogoBase` (hereda de `QDialog`) | `DialogoCita`, `DialogoCliente` y `DialogoVehiculo` | `guardar()`: en `DialogoBase` lanza `NotImplementedError` y el botón principal siempre llama a `self.guardar()`, así que cada formulario guarda a su manera | `vistas/componentes.py` y `vistas/dialogo_*.py` |
+
+- `Entidad` no se puede instanciar: tiene métodos abstractos. Guarda el `id` como atributo privado, solo con getter.
+- `str(entidad)` llama a `describir()`, y cada hija responde con su propio texto: `Filtro de aceite (12 piezas)`, `ABC-123 · Nissan Versa 2018 (de Ramon Perez)`, `Cita #12 · 5 dic 2026 19:30 · Pendiente`.
+- `pieza.descripcion` es un dato de la pieza (la columna `inventario.descripcion`); el método polimórfico se llama `describir()` para no chocar con él.
 
 ## 7. Lo que NO se usa (a propósito)
 
