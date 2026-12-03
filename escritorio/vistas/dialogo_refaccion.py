@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from controladores.cliente_api import ErrorApi
+from modelos.acceso_datos import ErrorApi
 from controladores.validaciones import revisar_refaccion
 from vistas.componentes import CursorEspera, Mensaje
 from vistas.estilos import TONOS

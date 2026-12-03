@@ -6,8 +6,8 @@ from decimal import Decimal
 
 import pytest
 
-from controladores import cliente_api
-from controladores.cliente_api import MENSAJE_SIN_CONEXION, ClienteApi, ErrorApi
+from modelos import acceso_datos
+from modelos.acceso_datos import MENSAJE_SIN_CONEXION, ClienteApi, ErrorApi
 from modelos.administrador import Administrador
 from modelos.pieza import Pieza
 
@@ -119,9 +119,9 @@ def test_e_05b_enviar_http_convierte_la_falla_de_conexion(monkeypatch):
     def urlopen_falso(*args, **kwargs):
         raise urllib.error.URLError("conexión rechazada")
 
-    monkeypatch.setattr(cliente_api.urllib.request, "urlopen", urlopen_falso)
+    monkeypatch.setattr(acceso_datos.urllib.request, "urlopen", urlopen_falso)
     with pytest.raises(ErrorApi) as error:
-        cliente_api.enviar_http("GET", f"{URL}/inventario", {}, None)
+        acceso_datos.enviar_http("GET", f"{URL}/inventario", {}, None)
     assert error.value.estado == 0
     assert error.value.detalle == MENSAJE_SIN_CONEXION
 

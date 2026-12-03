@@ -1,5 +1,6 @@
-# Cliente de la API para el escritorio: hace las peticiones HTTP, guarda la sesión en memoria
-# y convierte los errores en ErrorApi. Usa las mismas rutas que frontend/src/api.js.
+# MODELO · Capa de acceso a datos de la aplicación de escritorio.
+# La conexión física a PostgreSQL vive en backend/app/db.py (SQLAlchemy + psycopg 3);
+# el escritorio llega a esos datos por la API del backend, y esta es la única clase que habla con ella.
 import json
 import urllib.error
 import urllib.parse

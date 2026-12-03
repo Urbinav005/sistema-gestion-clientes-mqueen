@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from controladores.cliente_api import ErrorApi
+from modelos.acceso_datos import ErrorApi
 from vistas.estilos import TONOS
 from vistas.formato import TEXTO_ESTADO
 

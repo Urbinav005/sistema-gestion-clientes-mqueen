@@ -4,7 +4,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from controladores.cliente_api import ClienteApi
+from modelos.acceso_datos import ClienteApi
 from vistas.estilos import HOJA_DE_ESTILOS, fuente_de_la_aplicacion
 from vistas.ventana_login import VentanaLogin
 from vistas.ventana_principal import VentanaPrincipal

@@ -3,7 +3,7 @@
 import json
 from decimal import Decimal
 
-from controladores.cliente_api import ClienteApi
+from modelos.acceso_datos import ClienteApi
 from modelos.cita import Cita, Ticket
 from modelos.cliente import Cliente
 from modelos.pieza import Pieza
