@@ -1,0 +1,380 @@
+@startuml diagrama_clases
+' Diagrama de clases de la aplicación de escritorio (MVC) - Sistema de Gestión de Clientes Mqueen
+' Modificadores: - privado, # protegido, + público. Clases y métodos abstractos en cursiva ({abstract}).
+' El diagrama es ancho: se escala para que la imagen quepa completa (plantuml.com corta a 4096 px)
+scale max 4000 width
+skinparam monochrome true
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+hide empty members
+left to right direction
+
+' =====================================================================
+' MODELO
+' =====================================================================
+package "modelos (Modelo)" {
+
+  abstract class Entidad {
+    - __id : int
+    + id : int {readOnly}
+    + {abstract} {static} desde_json(datos : dict) : Entidad
+    + {abstract} a_diccionario() : dict
+    + {abstract} describir() : str
+    + __str__() : str
+  }
+
+  class Pieza {
+    - __nombre : str
+    - __descripcion : str
+    - __cantidad : int
+    - __stock_minimo : int
+    - __precio_unitario : Decimal
+    - __estado_stock : str
+    + id_pieza : int {readOnly}
+    + nombre : str
+    + descripcion : str
+    + cantidad : int
+    + stock_minimo : int
+    + precio_unitario : Decimal
+    + estado_stock : str {readOnly}
+    + {static} calcular_estado_stock(cantidad : int, stock_minimo : int) : str
+    + {static} desde_json(datos : dict) : Pieza
+    + a_diccionario() : dict
+    + describir() : str
+  }
+
+  class ClienteCorto {
+    - __nombre : str
+    - __telefono : str
+    - __activo : bool
+    + id_cliente : int {readOnly}
+    + nombre : str
+    + telefono : str
+    + activo : bool {readOnly}
+    + {static} desde_json(datos : dict) : ClienteCorto
+    + a_diccionario() : dict
+    + describir() : str
+  }
+
+  class Cliente {
+    - __correo : str
+    - __total_vehiculos : int
+    + correo : str
+    + total_vehiculos : int {readOnly}
+    + {static} desde_json(datos : dict) : Cliente
+    + a_diccionario() : dict
+    + describir() : str
+  }
+
+  class VehiculoCorto {
+    - __placas : str
+    - __marca : str
+    - __modelo : str
+    - __anio : int
+    - __cliente : ClienteCorto
+    + id_vehiculo : int {readOnly}
+    + placas : str
+    + marca : str
+    + modelo : str
+    + anio : int
+    + cliente : ClienteCorto {readOnly}
+    + {static} desde_json(datos : dict) : VehiculoCorto
+    + a_diccionario() : dict
+    + describir() : str
+  }
+
+  class Vehiculo {
+    - __id_cliente : int
+    - __kilometraje : int
+    - __activo : bool
+    - __ultima_visita : datetime
+    + id_cliente : int {readOnly}
+    + kilometraje : int
+    + activo : bool {readOnly}
+    + ultima_visita : datetime {readOnly}
+    + {static} desde_json(datos : dict) : Vehiculo
+    + a_diccionario() : dict
+    + describir() : str
+  }
+
+  class Cita {
+    - __id_vehiculo : int
+    - __fecha : datetime
+    - __motivo : str
+    - __estado : str
+    - __costo_mano_obra : Decimal
+    - __vehiculo : VehiculoCorto
+    - __total : Decimal
+    + id_cita : int {readOnly}
+    + fecha : datetime
+    + motivo : str
+    + estado : str
+    + costo_mano_obra : Decimal
+    + total : Decimal {readOnly}
+    + {static} desde_json(datos : dict) : Cita
+    + a_diccionario() : dict
+    + describir() : str
+  }
+
+  class Ticket {
+    - __id_cita : int
+    - __fecha : datetime
+    - __estado : str
+    - __vehiculo : VehiculoCorto
+    - __renglones : list[RenglonTicket]
+    - __subtotal_piezas : Decimal
+    - __total : Decimal
+    - __aviso : str
+    + {static} desde_json(datos : dict) : Ticket
+  }
+
+  class RenglonTicket {
+    - __id_pieza : int
+    - __nombre : str
+    - __cantidad : int
+    - __precio_unitario : Decimal
+    - __importe : Decimal
+    + {static} desde_json(datos : dict) : RenglonTicket
+  }
+
+  class ResumenGeneral {
+    - __citas_hoy : int
+    - __vehiculos_en_taller : int
+    - __stock_bajo : int
+    - __proximas_citas : list[Cita]
+    - __alertas_inventario : list[Pieza]
+    + {static} desde_json(datos : dict) : ResumenGeneral
+  }
+
+  class ResumenInventario {
+    - __total_piezas : int
+    - __suficiente : int
+    - __bajo : int
+    - __critico : int
+    - __valor_inventario : Decimal
+    + {static} desde_json(datos : dict) : ResumenInventario
+  }
+
+  class Administrador {
+    - __id_admin : int
+    - __nombre : str
+    - __usuario : str
+    + {static} desde_json(datos : dict) : Administrador
+  }
+
+  class ClienteApi <<acceso a datos>> {
+    + url_base : str
+    + token : str
+    + administrador : Administrador
+    + al_vencer_sesion : function
+    - _pedir(metodo : str, ruta : str, cuerpo : dict, parametros : dict) : object
+    + iniciar_sesion(usuario : str, password : str) : Administrador
+    + listar_inventario(buscar : str, estado_stock : str) : list[Pieza]
+    + crear_pieza(datos : dict) : Pieza
+    + listar_clientes(buscar : str, incluir_inactivos : bool) : list[Cliente]
+    + listar_vehiculos(buscar : str, id_cliente : int, incluir_inactivos : bool) : list[Vehiculo]
+    + listar_citas(fecha : str, estado : str) : list[Cita]
+    + ticket_cita(id_cita : int) : Ticket
+    + agregar_pieza_cita(id_cita : int, id_pieza : int, cantidad : int) : Ticket
+    + resumen_general() : ResumenGeneral
+    .. y los demás métodos de cada recurso ..
+  }
+
+  class ErrorApi {
+    + estado : int
+    + detalle : str
+    + errores : list[dict]
+  }
+}
+
+Entidad <|-- Pieza
+Entidad <|-- ClienteCorto
+ClienteCorto <|-- Cliente
+Entidad <|-- VehiculoCorto
+VehiculoCorto <|-- Vehiculo
+Entidad <|-- Cita
+
+Ticket *-- "0..*" RenglonTicket : renglones
+VehiculoCorto o-- "1" ClienteCorto : cliente
+Cita o-- "1" VehiculoCorto : vehiculo
+Ticket o-- "1" VehiculoCorto : vehiculo
+ResumenGeneral o-- "0..*" Cita : proximas_citas
+ResumenGeneral o-- "0..*" Pieza : alertas_inventario
+ClienteApi ..> ErrorApi : lanza
+ClienteApi ..> Entidad : crea con desde_json()
+
+' =====================================================================
+' CONTROLADOR
+' =====================================================================
+package "controladores (Controlador)" {
+
+  class Resultado {
+    - __exito : bool
+    - __dato : object
+    - __mensaje : str
+    - __errores : dict
+    - __sesion_vencida : bool
+    + {static} ok(dato : object, mensaje : str) : Resultado
+    + {static} error(mensaje : str, errores : dict, sesion_vencida : bool) : Resultado
+  }
+
+  class ControladorBase {
+    # _acceso_datos : ClienteApi
+    + ejecutar(accion : function, argumentos : object, mensaje_exito : str) : Resultado
+    + error_de_formulario(errores : dict) : Resultado
+    + texto_de(entidad : Entidad) : str
+  }
+
+  class ControladorLogin {
+    + iniciar_sesion(usuario : str, password : str) : Resultado
+    + cerrar_sesion() : Resultado
+    + nombre_administrador() : str
+    + al_vencer_sesion(funcion : function) : Resultado
+  }
+
+  class ControladorInventario {
+    + listar(buscar : str, estado_stock : str) : Resultado
+    + resumen() : Resultado
+    + guardar_pieza(campos : dict, id_pieza : int) : Resultado
+    + eliminar_pieza(pieza : Pieza) : Resultado
+    + confirmacion_eliminar(pieza : Pieza) : str
+    + nivel_de_stock(texto_cantidad : str, texto_minimo : str) : str
+  }
+
+  class ControladorClientes {
+    + listar(buscar : str, incluir_inactivos : bool) : Resultado
+    + listar_activos() : Resultado
+    + guardar_cliente(campos : dict, id_cliente : int) : Resultado
+    + dar_de_baja(cliente : Cliente) : Resultado
+    + reactivar(cliente : Cliente) : Resultado
+    + confirmacion_baja(cliente : Cliente) : str
+  }
+
+  class ControladorVehiculos {
+    + listar(buscar : str, id_cliente : int, incluir_inactivos : bool) : Resultado
+    + obtener(id_vehiculo : int) : Resultado
+    + historial(id_vehiculo : int) : Resultado
+    + guardar_vehiculo(campos : dict, id_vehiculo : int) : Resultado
+    + dar_de_baja(vehiculo : Vehiculo) : Resultado
+    + reactivar(vehiculo : Vehiculo) : Resultado
+    + confirmacion_baja(vehiculo : Vehiculo) : str
+  }
+
+  class ControladorCitas {
+    + listar_del_dia(dia : date, estado : str) : Resultado
+    + estados() : tuple
+    + guardar_cita(campos : dict, ticket : Ticket) : Resultado
+    + cambiar_estado(id_cita : int, estado : str) : Resultado
+    + ticket(id_cita : int) : Resultado
+    + piezas_disponibles() : Resultado
+    + agregar_pieza(id_cita : int, id_pieza : int, cantidad : int) : Resultado
+    + quitar_pieza(id_cita : int, id_pieza : int) : Resultado
+  }
+
+  class ControladorResumen {
+    + cargar() : Resultado
+  }
+
+  class Controladores {
+    - __login : ControladorLogin
+    - __inventario : ControladorInventario
+    - __clientes : ControladorClientes
+    - __vehiculos : ControladorVehiculos
+    - __citas : ControladorCitas
+    - __resumen : ControladorResumen
+    + login : ControladorLogin {readOnly}
+    + inventario : ControladorInventario {readOnly}
+    + clientes : ControladorClientes {readOnly}
+    + vehiculos : ControladorVehiculos {readOnly}
+    + citas : ControladorCitas {readOnly}
+    + resumen : ControladorResumen {readOnly}
+  }
+}
+
+ControladorBase <|-- ControladorLogin
+ControladorBase <|-- ControladorInventario
+ControladorBase <|-- ControladorClientes
+ControladorBase <|-- ControladorVehiculos
+ControladorBase <|-- ControladorCitas
+ControladorBase <|-- ControladorResumen
+
+Controladores *-- ControladorLogin
+Controladores *-- ControladorInventario
+Controladores *-- ControladorClientes
+Controladores *-- ControladorVehiculos
+Controladores *-- ControladorCitas
+Controladores *-- ControladorResumen
+
+ControladorBase ..> ClienteApi : usa
+ControladorBase ..> Resultado : devuelve
+ControladorInventario ..> Pieza : crea
+ControladorClientes ..> Cliente : crea
+ControladorVehiculos ..> Vehiculo : crea
+ControladorCitas ..> Cita : crea
+
+' =====================================================================
+' VISTA (solo ventanas, pantallas y diálogos)
+' =====================================================================
+package "vistas (Vista)" {
+
+  class VentanaLogin {
+    + controladores : Controladores
+    + entrar() : void
+  }
+
+  class VentanaPrincipal {
+    + controladores : Controladores
+    + ir_a(indice : int) : void
+    + cerrar_sesion() : void
+  }
+
+  class PantallaResumen
+  class PantallaClientes
+  class PantallaVehiculos
+  class PantallaCitas
+  class PantallaInventario
+
+  class DialogoBase {
+    + controladores : Controladores
+    + agregar_campo(fila : int, columna : int, texto : str, control : QWidget, campo : str) : void
+    + agregar_botones(texto_guardar : str, nota : str) : QPushButton
+    + mostrar_errores(errores : dict) : void
+    + llamar(funcion : function, argumentos : object) : Resultado
+    + {abstract} guardar() : void
+  }
+
+  class DialogoCita {
+    + guardar() : void
+  }
+  class DialogoCliente {
+    + guardar() : void
+  }
+  class DialogoVehiculo {
+    + guardar() : void
+  }
+  class DialogoRefaccion
+  class DialogoDetalleCita
+  class DialogoHistorial
+}
+
+DialogoBase <|-- DialogoCita
+DialogoBase <|-- DialogoCliente
+DialogoBase <|-- DialogoVehiculo
+
+VentanaPrincipal *-- PantallaResumen
+VentanaPrincipal *-- PantallaClientes
+VentanaPrincipal *-- PantallaCitas
+VentanaPrincipal *-- PantallaVehiculos
+VentanaPrincipal *-- PantallaInventario
+
+VentanaLogin ..> Controladores : usa
+VentanaPrincipal ..> Controladores : usa
+DialogoBase ..> Controladores : usa
+PantallaInventario ..> DialogoRefaccion : abre
+PantallaCitas ..> DialogoCita : abre
+PantallaCitas ..> DialogoDetalleCita : abre
+PantallaClientes ..> DialogoCliente : abre
+PantallaVehiculos ..> DialogoVehiculo : abre
+PantallaVehiculos ..> DialogoHistorial : abre
+
+@enduml
