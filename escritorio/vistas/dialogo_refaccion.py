@@ -15,7 +15,7 @@ from modelos.acceso_datos import ErrorApi
 from controladores.validaciones import revisar_refaccion
 from vistas.componentes import CursorEspera, Mensaje
 from vistas.estilos import TONOS
-from vistas.formato import calcular_estado_stock
+from modelos.pieza import Pieza
 
 LARGO_NOMBRE = 100
 LARGO_DESCRIPCION = 255
@@ -128,7 +128,7 @@ class DialogoRefaccion(QDialog):
         nivel = None
         if cantidad is not None and minimo is not None:
             # RN-16: la misma fórmula del backend, solo para avisar
-            nivel = calcular_estado_stock(cantidad, minimo)
+            nivel = Pieza.calcular_estado_stock(cantidad, minimo)
 
         if nivel == "bajo":
             texto, tono = "Con estos datos la pieza quedará en Stock bajo.", "amarillo"

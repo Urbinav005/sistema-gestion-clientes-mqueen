@@ -1,87 +1,227 @@
-# Clases Cita, RenglonTicket y Ticket. El dinero como Decimal y las fechas como datetime
-# sin zona (hora local, igual que la API). Los totales los calcula el backend (RN-09).
-from dataclasses import dataclass
+# Clases Cita, RenglonTicket y Ticket. Atributos privados; los setters de Cita validan el estado
+# (RN-06), el motivo, el costo y que la fecha venga en hora local sin zona. Los totales los calcula el backend (RN-09).
 from datetime import datetime
 from decimal import Decimal
 
 from modelos.vehiculo import VehiculoCorto
+
+# RN-06: la única lista de estados de cita del escritorio
+ESTADOS_CITA = ("Pendiente", "En proceso", "Terminada", "Cancelada")
+FORMATO_FECHA_API = "%Y-%m-%dT%H:%M:%S"
 
 
 def decimal_o_none(valor):
     return None if valor is None else Decimal(str(valor))
 
 
-@dataclass
 class Cita:
-    id_cita: int
-    id_vehiculo: int
-    fecha: datetime
-    motivo: str
-    # RN-06: Pendiente, En proceso, Terminada o Cancelada
-    estado: str
-    costo_mano_obra: Decimal | None
-    vehiculo: VehiculoCorto
-    total: Decimal
+    def __init__(self, id_cita, id_vehiculo, fecha, motivo, estado="Pendiente",
+                 costo_mano_obra=None, vehiculo=None, total=None):
+        # Los ids no tienen setter: no se pueden cambiar
+        self.__id_cita = None if id_cita is None else int(id_cita)
+        self.__id_vehiculo = None if id_vehiculo is None else int(id_vehiculo)
+        self.fecha = fecha
+        self.motivo = motivo
+        self.estado = estado
+        self.costo_mano_obra = costo_mano_obra
+        self.__vehiculo = vehiculo
+        # RN-09: el total lo calcula el backend; solo tiene getter
+        self.__total = total
+
+    @property
+    def id_cita(self):
+        return self.__id_cita
+
+    @property
+    def id_vehiculo(self):
+        return self.__id_vehiculo
+
+    @property
+    def fecha(self):
+        return self.__fecha
+
+    @fecha.setter
+    def fecha(self, valor):
+        # La fecha va en hora local y sin zona, igual que en la API
+        if not isinstance(valor, datetime) or valor.tzinfo is not None:
+            raise ValueError("La fecha debe estar en hora local")
+        self.__fecha = valor
+
+    @property
+    def motivo(self):
+        return self.__motivo
+
+    @motivo.setter
+    def motivo(self, valor):
+        if not isinstance(valor, str) or valor.strip() == "":
+            raise ValueError("El motivo es obligatorio")
+        self.__motivo = valor
+
+    @property
+    def estado(self):
+        return self.__estado
+
+    @estado.setter
+    def estado(self, valor):
+        # RN-06: solo Pendiente, En proceso, Terminada o Cancelada
+        if valor not in ESTADOS_CITA:
+            raise ValueError("Estado de cita no válido")
+        self.__estado = valor
+
+    @property
+    def costo_mano_obra(self):
+        return self.__costo_mano_obra
+
+    @costo_mano_obra.setter
+    def costo_mano_obra(self, valor):
+        if valor is not None and (not isinstance(valor, Decimal) or not valor.is_finite() or valor < 0):
+            raise ValueError("El costo de mano de obra no puede ser negativo")
+        self.__costo_mano_obra = valor
+
+    @property
+    def vehiculo(self):
+        return self.__vehiculo
+
+    @property
+    def total(self):
+        return self.__total
 
     @classmethod
     def desde_json(cls, datos):
         return cls(
-            id_cita=int(datos["id_cita"]),
-            id_vehiculo=int(datos["id_vehiculo"]),
-            fecha=datetime.fromisoformat(datos["fecha"]),
-            motivo=datos["motivo"],
-            estado=datos["estado"],
-            costo_mano_obra=decimal_o_none(datos.get("costo_mano_obra")),
-            vehiculo=VehiculoCorto.desde_json(datos["vehiculo"]),
-            total=Decimal(str(datos["total"])),
+            datos["id_cita"],
+            datos["id_vehiculo"],
+            datetime.fromisoformat(datos["fecha"]),
+            datos["motivo"],
+            datos["estado"],
+            decimal_o_none(datos.get("costo_mano_obra")),
+            VehiculoCorto.desde_json(datos["vehiculo"]),
+            Decimal(str(datos["total"])),
         )
 
+    def a_diccionario(self):
+        """Lo que se manda a la API: fecha sin zona y costo como texto. id_vehiculo solo al crear."""
+        datos = {
+            "fecha": self.fecha.strftime(FORMATO_FECHA_API),
+            "motivo": self.motivo,
+            "costo_mano_obra": str(self.costo_mano_obra if self.costo_mano_obra is not None else Decimal("0")),
+        }
+        if self.id_vehiculo is not None:
+            datos["id_vehiculo"] = self.id_vehiculo
+        return datos
 
-@dataclass
+
 class RenglonTicket:
-    id_pieza: int
-    nombre: str
-    cantidad: int
-    # RN-08: el precio congelado del renglón, no el del inventario
-    precio_unitario: Decimal
-    importe: Decimal
+    """Una pieza usada en la cita. Solo lectura."""
+
+    def __init__(self, id_pieza, nombre, cantidad, precio_unitario, importe):
+        self.__id_pieza = int(id_pieza)
+        self.__nombre = nombre
+        self.__cantidad = int(cantidad)
+        # RN-08: el precio congelado del renglón, no el del inventario
+        self.__precio_unitario = precio_unitario
+        self.__importe = importe
+
+    @property
+    def id_pieza(self):
+        return self.__id_pieza
+
+    @property
+    def nombre(self):
+        return self.__nombre
+
+    @property
+    def cantidad(self):
+        return self.__cantidad
+
+    @property
+    def precio_unitario(self):
+        return self.__precio_unitario
+
+    @property
+    def importe(self):
+        return self.__importe
 
     @classmethod
     def desde_json(cls, datos):
         return cls(
-            id_pieza=int(datos["id_pieza"]),
-            nombre=datos["nombre"],
-            cantidad=int(datos["cantidad"]),
-            precio_unitario=Decimal(str(datos["precio_unitario"])),
-            importe=Decimal(str(datos["importe"])),
+            datos["id_pieza"],
+            datos["nombre"],
+            datos["cantidad"],
+            Decimal(str(datos["precio_unitario"])),
+            Decimal(str(datos["importe"])),
         )
 
 
-@dataclass
 class Ticket:
-    id_cita: int
-    fecha: datetime
-    motivo: str
-    estado: str
-    vehiculo: VehiculoCorto
-    renglones: list[RenglonTicket]
-    costo_mano_obra: Decimal | None
-    subtotal_piezas: Decimal
-    total: Decimal
-    # RN-02: aviso de stock bajo al agregar una pieza
-    aviso: str | None
+    """El ticket de una cita con sus renglones y totales. Solo lectura: lo arma el backend."""
+
+    def __init__(self, id_cita, fecha, motivo, estado, vehiculo, renglones,
+                 costo_mano_obra, subtotal_piezas, total, aviso=None):
+        self.__id_cita = int(id_cita)
+        self.__fecha = fecha
+        self.__motivo = motivo
+        self.__estado = estado
+        self.__vehiculo = vehiculo
+        self.__renglones = list(renglones)
+        self.__costo_mano_obra = costo_mano_obra
+        self.__subtotal_piezas = subtotal_piezas
+        self.__total = total
+        # RN-02: aviso de stock bajo al agregar una pieza
+        self.__aviso = aviso
+
+    @property
+    def id_cita(self):
+        return self.__id_cita
+
+    @property
+    def fecha(self):
+        return self.__fecha
+
+    @property
+    def motivo(self):
+        return self.__motivo
+
+    @property
+    def estado(self):
+        return self.__estado
+
+    @property
+    def vehiculo(self):
+        return self.__vehiculo
+
+    @property
+    def renglones(self):
+        # Se entrega una copia: la lista interna no se puede cambiar desde fuera
+        return list(self.__renglones)
+
+    @property
+    def costo_mano_obra(self):
+        return self.__costo_mano_obra
+
+    @property
+    def subtotal_piezas(self):
+        return self.__subtotal_piezas
+
+    @property
+    def total(self):
+        return self.__total
+
+    @property
+    def aviso(self):
+        return self.__aviso
 
     @classmethod
     def desde_json(cls, datos):
         return cls(
-            id_cita=int(datos["id_cita"]),
-            fecha=datetime.fromisoformat(datos["fecha"]),
-            motivo=datos["motivo"],
-            estado=datos["estado"],
-            vehiculo=VehiculoCorto.desde_json(datos["vehiculo"]),
-            renglones=[RenglonTicket.desde_json(r) for r in datos["renglones"]],
-            costo_mano_obra=decimal_o_none(datos.get("costo_mano_obra")),
-            subtotal_piezas=Decimal(str(datos["subtotal_piezas"])),
-            total=Decimal(str(datos["total"])),
-            aviso=datos.get("aviso"),
+            datos["id_cita"],
+            datetime.fromisoformat(datos["fecha"]),
+            datos["motivo"],
+            datos["estado"],
+            VehiculoCorto.desde_json(datos["vehiculo"]),
+            [RenglonTicket.desde_json(r) for r in datos["renglones"]],
+            decimal_o_none(datos.get("costo_mano_obra")),
+            Decimal(str(datos["subtotal_piezas"])),
+            Decimal(str(datos["total"])),
+            datos.get("aviso"),
         )

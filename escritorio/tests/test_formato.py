@@ -1,7 +1,8 @@
 # Pruebas E-12 y E-13: formato del dinero y niveles de stock (RN-16) iguales a los del backend.
 from decimal import Decimal
 
-from vistas.formato import calcular_estado_stock, formato_dinero
+from modelos.pieza import Pieza
+from vistas.formato import formato_dinero
 
 
 def test_e_12_formato_dinero():
@@ -17,4 +18,4 @@ def test_e_13_niveles_como_el_backend():
         (0, 0, "critico"), (1, 0, "suficiente"), (1, 1, "bajo"),
     ]
     for cantidad, minimo, esperado in casos:
-        assert calcular_estado_stock(cantidad, minimo) == esperado, (cantidad, minimo)
+        assert Pieza.calcular_estado_stock(cantidad, minimo) == esperado, (cantidad, minimo)

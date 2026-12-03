@@ -1,9 +1,11 @@
-# Clases VehiculoCorto y Vehiculo. La última visita llega en hora local y sin zona,
-# y se guarda como datetime sin zona.
-from dataclasses import dataclass
+# Clases VehiculoCorto y Vehiculo. Atributos privados; los setters piden placas, marca y modelo,
+# y revisan el año y el kilometraje. La última visita llega en hora local y sin zona.
 from datetime import datetime
 
 from modelos.cliente import ClienteCorto
+
+ANIO_MINIMO = 1950
+ANIO_MAXIMO = 2100
 
 
 def fecha_o_none(texto):
@@ -11,49 +13,141 @@ def fecha_o_none(texto):
     return datetime.fromisoformat(texto) if texto else None
 
 
-@dataclass
+def _texto_obligatorio(valor, mensaje):
+    if not isinstance(valor, str) or valor.strip() == "":
+        raise ValueError(mensaje)
+    return valor
+
+
 class VehiculoCorto:
     """El vehículo que viene dentro de una cita, con su cliente."""
 
-    id_vehiculo: int
-    placas: str
-    marca: str
-    modelo: str
-    anio: int | None
-    # RN-12: todo vehículo pertenece a un cliente
-    cliente: ClienteCorto
+    def __init__(self, id_vehiculo, placas, marca, modelo, anio, cliente):
+        # El id no tiene setter: no se puede cambiar
+        self.__id_vehiculo = None if id_vehiculo is None else int(id_vehiculo)
+        self.placas = placas
+        self.marca = marca
+        self.modelo = modelo
+        self.anio = anio
+        # RN-12: todo vehículo pertenece a un cliente
+        self.__cliente = cliente
+
+    @property
+    def id_vehiculo(self):
+        return self.__id_vehiculo
+
+    @property
+    def placas(self):
+        return self.__placas
+
+    @placas.setter
+    def placas(self, valor):
+        self.__placas = _texto_obligatorio(valor, "Las placas son obligatorias")
+
+    @property
+    def marca(self):
+        return self.__marca
+
+    @marca.setter
+    def marca(self, valor):
+        self.__marca = _texto_obligatorio(valor, "La marca es obligatoria")
+
+    @property
+    def modelo(self):
+        return self.__modelo
+
+    @modelo.setter
+    def modelo(self, valor):
+        self.__modelo = _texto_obligatorio(valor, "El modelo es obligatorio")
+
+    @property
+    def anio(self):
+        return self.__anio
+
+    @anio.setter
+    def anio(self, valor):
+        if valor is not None:
+            if not isinstance(valor, int) or isinstance(valor, bool) or not (ANIO_MINIMO <= valor <= ANIO_MAXIMO):
+                raise ValueError("El año debe estar entre 1950 y 2100")
+        self.__anio = valor
+
+    @property
+    def cliente(self):
+        return self.__cliente
 
     @classmethod
     def desde_json(cls, datos):
         return cls(
-            id_vehiculo=int(datos["id_vehiculo"]),
-            placas=datos["placas"],
-            marca=datos["marca"],
-            modelo=datos["modelo"],
-            anio=datos.get("anio"),
-            cliente=ClienteCorto.desde_json(datos["cliente"]),
+            datos["id_vehiculo"],
+            datos["placas"],
+            datos["marca"],
+            datos["modelo"],
+            datos.get("anio"),
+            ClienteCorto.desde_json(datos["cliente"]),
         )
 
 
-@dataclass
 class Vehiculo(VehiculoCorto):
-    id_cliente: int
-    kilometraje: int | None
-    activo: bool
-    # Fecha de la cita más reciente En proceso o Terminada (la calcula el backend)
-    ultima_visita: datetime | None
+    """Un vehículo completo: lo de VehiculoCorto más su cliente, kilometraje y última visita."""
+
+    def __init__(self, id_vehiculo, placas, marca, modelo, anio, cliente,
+                 id_cliente, kilometraje=None, activo=True, ultima_visita=None):
+        super().__init__(id_vehiculo, placas, marca, modelo, anio, cliente)
+        # RN-12: id_cliente es obligatorio (es atributo propio, no el id del vehículo)
+        if id_cliente is None:
+            raise ValueError("Selecciona un cliente")
+        self.__id_cliente = int(id_cliente)
+        self.kilometraje = kilometraje
+        # activo y la última visita los decide el backend: solo getters
+        self.__activo = bool(activo)
+        self.__ultima_visita = ultima_visita
+
+    @property
+    def id_cliente(self):
+        return self.__id_cliente
+
+    @property
+    def kilometraje(self):
+        return self.__kilometraje
+
+    @kilometraje.setter
+    def kilometraje(self, valor):
+        if valor is not None:
+            if not isinstance(valor, int) or isinstance(valor, bool) or valor < 0:
+                raise ValueError("El kilometraje no puede ser negativo")
+        self.__kilometraje = valor
+
+    @property
+    def activo(self):
+        return self.__activo
+
+    @property
+    def ultima_visita(self):
+        # Fecha de la cita más reciente En proceso o Terminada (la calcula el backend)
+        return self.__ultima_visita
 
     @classmethod
     def desde_json(cls, datos):
         return cls(
-            id_vehiculo=int(datos["id_vehiculo"]),
-            placas=datos["placas"],
-            marca=datos["marca"],
-            modelo=datos["modelo"],
-            anio=datos.get("anio"),
-            cliente=ClienteCorto.desde_json(datos["cliente"]),
-            id_cliente=int(datos["id_cliente"]),
-            kilometraje=datos.get("kilometraje"),
-            activo=bool(datos["activo"]),
-            ultima_visita=fecha_o_none(datos.get("ultima_visita")),
+            datos["id_vehiculo"],
+            datos["placas"],
+            datos["marca"],
+            datos["modelo"],
+            datos.get("anio"),
+            ClienteCorto.desde_json(datos["cliente"]),
+            datos["id_cliente"],
+            datos.get("kilometraje"),
+            datos["activo"],
+            fecha_o_none(datos.get("ultima_visita")),
         )
+
+    def a_diccionario(self):
+        """Lo que se manda a la API al guardar un vehículo."""
+        return {
+            "id_cliente": self.id_cliente,
+            "placas": self.placas,
+            "marca": self.marca,
+            "modelo": self.modelo,
+            "anio": self.anio,
+            "kilometraje": self.kilometraje,
+        }
