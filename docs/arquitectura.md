@@ -100,19 +100,37 @@ Cada pieza incluye el campo `estado_stock` (`suficiente`, `bajo` o `critico`), c
 
 Está en `escritorio/`, con su propio entorno virtual (`escritorio/.venv`) y sus dependencias en `escritorio/requirements.txt`: `PySide6-Essentials` (Qt para Python, solo los módulos básicos) y `pytest`. Las peticiones HTTP se hacen con `urllib` de la biblioteca estándar.
 
-Se organiza en **MVC** con clases:
+Se organiza en **MVC** estricto con clases: la Vista solo habla con el Controlador, y el Controlador con el Modelo (Vista → Controlador → Modelo). El diagrama de clases está en `docs/diseno/diagrama_clases.puml`.
 
 | Capa | Carpeta | Qué contiene |
 |---|---|---|
-| Modelo | `modelos/` | `Administrador`, `Pieza` y `ResumenInventario` (`@dataclass`): convierten el JSON de la API en objetos; el dinero como `Decimal`. |
-| Controlador | `controladores/` | `ClienteApi` (todas las llamadas a la API, el token de la sesión y los errores como `ErrorApi`) y las validaciones rápidas de los formularios. |
-| Vista | `vistas/` | Ventanas, pantallas y componentes de PySide6, y la hoja de estilos con los mismos colores de la web. No llaman a la red: usan el controlador. |
+| Modelo | `modelos/` | **Entidades** que heredan de la clase abstracta `Entidad` (`Pieza`, `ClienteCorto` → `Cliente`, `VehiculoCorto` → `Vehiculo` y `Cita`), más `Ticket`, `RenglonTicket`, `ResumenGeneral`, `ResumenInventario` y `Administrador`, de solo lectura. Tienen **encapsulamiento**: atributos privados, getters (`@property`) y setters que validan reglas (RN-03, RN-04, RN-06 y la fecha en hora local); los ids y lo que calcula el backend no tienen setter. RN-16 vive en `Pieza.calcular_estado_stock`. **`acceso_datos.py`** tiene `ClienteApi`, la única clase que habla con la API (el token de la sesión y los errores como `ErrorApi`); la conexión física a PostgreSQL está en `backend/app/db.py` (SQLAlchemy + psycopg 3). El dinero va como `Decimal` y las fechas como `datetime` sin zona. |
+| Controlador | `controladores/` | `ControladorBase` (con `ejecutar()`, que atrapa `ErrorApi`, `ValueError` y cualquier otro error y devuelve un `Resultado`) y **seis controladores**, uno por módulo: `ControladorLogin`, `ControladorInventario`, `ControladorClientes`, `ControladorVehiculos`, `ControladorCitas` y `ControladorResumen`. `Controladores` los crea con el mismo `ClienteApi` y es la única instancia que reciben las ventanas. `validaciones.py` hace las revisiones rápidas de los formularios y `fechas.py` arma las fechas para la API (hora local, sin zona). |
+| Vista | `vistas/` | **Solo la interfaz**: ventanas, pantallas, diálogos y componentes de PySide6, y la hoja de estilos con los mismos colores de la web. Mandan los textos de los campos a un controlador y muestran el `Resultado`. No importan modelos, no conocen `ClienteApi` ni las validaciones. |
 
 - **Mismas reglas:** no repite reglas de negocio. Los niveles de stock (RN-16), los conteos y los errores vienen de la API; los textos de las validaciones rápidas son los mismos de la web.
 - **Sesión:** el token vive solo en memoria. Si la API responde `401` fuera del login, se borra la sesión y se regresa a la ventana de acceso con el aviso.
-- **Pruebas:** las del cliente de la API reciben una función `enviar` falsa en lugar de la red, así que no necesitan el backend encendido.
-- **Pantallas:** acceso e inventario (con alta y edición en una ventana de diálogo). Clientes, vehículos, citas y resumen muestran "disponible próximamente".
+- **Base de datos y conector:** el proyecto usa PostgreSQL (autorizado por el profesor) en lugar de MySQL, así que el conector es **psycopg 3**, en el backend. El escritorio no se conecta a la base: llega a los datos por la API.
+- **Errores:** ningún error cierra la aplicación. `ControladorBase.ejecutar()` convierte cualquier falla en un mensaje para el usuario, y `main.py` agrega una red de seguridad (`sys.excepthook`) que avisa y deja la aplicación abierta.
+- **Pruebas:** las del acceso a la API reciben una función `enviar` falsa en lugar de la red, y las de los controladores usan un acceso a datos falso, así que no necesitan el backend encendido. También prueban el encapsulamiento, la herencia y el polimorfismo de los modelos.
+- **Pantallas** (las mismas de la web): acceso, resumen general (la de inicio), clientes, vehículos, agenda de citas e inventario. Los formularios (refacción, cliente, vehículo y cita), el detalle de cada cita con su ticket y el historial de un vehículo se abren como ventanas de diálogo. El ticket se imprime con `QtPrintSupport` (incluido en `PySide6-Essentials`); con "Microsoft Print to PDF" se guarda como PDF.
+- **Fechas:** se mandan pegando textos (`fecha + "T" + hora + ":00"`), en hora local y sin zona; la semana de la agenda se calcula con `date` de Python.
+- **Navegación:** las pantallas avisan con señales de Qt (por ejemplo, del Resumen a la agenda, o de un cliente a sus vehículos) y la ventana principal cambia de opción en el menú.
 - **Accesibilidad:** botones principales y enlaces con el naranja `#C2410C` (contraste 5.18:1 con blanco), igual que en la web. El logo conserva `#F56329`.
+
+### Herencia y polimorfismo
+
+Las clases se marcan en el código con los comentarios `# HERENCIA` y `# POLIMORFISMO`.
+
+| Jerarquía | Clases hijas | Métodos que sobrescriben | Archivo |
+|---|---|---|---|
+| `Entidad` (clase abstracta, `ABC`) | `Pieza`, `ClienteCorto` → `Cliente`, `VehiculoCorto` → `Vehiculo` y `Cita` | `desde_json()`, `a_diccionario()` y `describir()`. `Cliente` y `Vehiculo` vuelven a sobrescribir lo de su padre "corto" (herencia de varios niveles) | `modelos/entidad.py` y un archivo por entidad en `modelos/` |
+| `ControladorBase` | `ControladorLogin`, `ControladorInventario`, `ControladorClientes`, `ControladorVehiculos`, `ControladorCitas` y `ControladorResumen` | Heredan `ejecutar()` (llama al Modelo y atrapa `ErrorApi`, `ValueError` y cualquier otro error), `error_de_formulario()` y `texto_de()`, que usa el `describir()` polimórfico de cualquier `Entidad`. `ControladorLogin` maneja su propio 401 (en el login no es sesión vencida, sino credenciales incorrectas) | `controladores/controlador_base.py` y un `controlador_*.py` por módulo |
+| `DialogoBase` (hereda de `QDialog`) | `DialogoCita`, `DialogoCliente` y `DialogoVehiculo` | `guardar()`: en `DialogoBase` lanza `NotImplementedError` y el botón principal siempre llama a `self.guardar()`, así que cada formulario guarda a su manera | `vistas/componentes.py` y `vistas/dialogo_*.py` |
+
+- `Entidad` no se puede instanciar: tiene métodos abstractos. Guarda el `id` como atributo privado, solo con getter.
+- `str(entidad)` llama a `describir()`, y cada hija responde con su propio texto: `Filtro de aceite (12 piezas)`, `ABC-123 · Nissan Versa 2018 (de Ramon Perez)`, `Cita #12 · 5 dic 2026 19:30 · Pendiente`.
+- `pieza.descripcion` es un dato de la pieza (la columna `inventario.descripcion`); el método polimórfico se llama `describir()` para no chocar con él.
 
 ## 7. Lo que NO se usa (a propósito)
 

@@ -31,6 +31,7 @@ TONOS = {
     "verde": (VERDE_FONDO, VERDE_TEXTO),
     "amarillo": (AMARILLO_FONDO, AMARILLO_TEXTO),
     "rojo": (ROJO_FONDO, ROJO_TEXTO),
+    "naranja": ("#FFF0E5", ACENTO_TEXTO),
 }
 
 HOJA_DE_ESTILOS = f"""
@@ -234,9 +235,41 @@ QMainWindow, #Fondo, QDialog {{
     text-decoration: underline;
 }}
 
+/* ---------- Tira de la semana (agenda) ---------- */
+
+#DiaSemana {{
+    background: {FONDO};
+    border: 1px solid {BORDE};
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: left;
+    font-size: 13px;
+}}
+
+#DiaSemana:hover {{
+    border: 1px solid {ACENTO};
+}}
+
+#DiaSemana:checked {{
+    background: #FFF0E5;
+    border: 1px solid #FFF0E5;
+    color: {ACENTO_TEXTO};
+    font-weight: 700;
+}}
+
+#Seccion {{
+    font-size: 15px;
+    font-weight: 600;
+}}
+
+#Nota {{
+    color: {TEXTO_GRIS};
+    font-size: 13px;
+}}
+
 /* ---------- Campos ---------- */
 
-QLineEdit, QPlainTextEdit, QComboBox {{
+QLineEdit, QPlainTextEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox {{
     background: #FFFFFF;
     border: 1px solid {BORDE};
     border-radius: 8px;

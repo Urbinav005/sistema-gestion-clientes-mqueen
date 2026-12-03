@@ -14,8 +14,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from vistas.pantalla_citas import PantallaCitas
+from vistas.pantalla_clientes import PantallaClientes
 from vistas.pantalla_inventario import PantallaInventario
-from vistas.pantalla_proximamente import PantallaProximamente
+from vistas.pantalla_resumen import PantallaResumen
+from vistas.pantalla_vehiculos import PantallaVehiculos
 from vistas.ventana_login import crear_marca
 
 # Mismo orden que el menú de la web. Los íconos son caracteres simples.
@@ -26,7 +29,16 @@ OPCIONES = [
     ("Vehículos", "◇"),
     ("Inventario", "▦"),
 ]
+INDICE_RESUMEN = 0
+INDICE_CLIENTES = 1
+INDICE_CITAS = 2
+INDICE_VEHICULOS = 3
 INDICE_INVENTARIO = 4
+# Nombres que usan las pantallas en la señal ir_a
+INDICES = {"resumen": INDICE_RESUMEN, "clientes": INDICE_CLIENTES, "citas": INDICE_CITAS,
+           "vehiculos": INDICE_VEHICULOS, "inventario": INDICE_INVENTARIO}
+# Máximo de diálogos que se cierran al vencer la sesión (para no quedarse en un ciclo)
+MAXIMO_DIALOGOS = 10
 
 
 def iniciales(nombre):
@@ -43,21 +55,36 @@ class VentanaPrincipal(QMainWindow):
     sesion_cerrada = Signal()
     sesion_vencida = Signal(str)
 
-    def __init__(self, cliente_api, parent=None):
+    def __init__(self, controladores, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.setWindowTitle("Taller Auto Green · Sistema administrativo")
         self.setMinimumSize(1100, 700)
-        # RN-13: cualquier 401 regresa al login
-        self.cliente_api.al_vencer_sesion = self._al_vencer_sesion
+        # RN-13: cualquier 401 regresa al login (una sola vez)
+        self.controladores.login.al_vencer_sesion(self._al_vencer_sesion)
+        self._sesion_vencida = False
 
-        nombre = cliente_api.administrador.nombre if cliente_api.administrador else "Administrador"
+        nombre = self.controladores.login.nombre_administrador()
 
+        # Una pantalla por opción del menú, en el mismo orden
+        self.pantalla_resumen = PantallaResumen(controladores)
+        self.pantalla_clientes = PantallaClientes(controladores)
+        self.pantalla_citas = PantallaCitas(controladores)
+        self.pantalla_vehiculos = PantallaVehiculos(controladores)
+        self.pantalla_inventario = PantallaInventario(controladores)
         self.pantallas = QStackedWidget()
-        for titulo, _icono in OPCIONES[:INDICE_INVENTARIO]:
-            self.pantallas.addWidget(PantallaProximamente(titulo))
-        self.pantalla_inventario = PantallaInventario(cliente_api)
-        self.pantallas.addWidget(self.pantalla_inventario)
+        for pantalla in (
+            self.pantalla_resumen,
+            self.pantalla_clientes,
+            self.pantalla_citas,
+            self.pantalla_vehiculos,
+            self.pantalla_inventario,
+        ):
+            self.pantallas.addWidget(pantalla)
+
+        # Navegación entre pantallas: del Resumen a otra pantalla, y de un cliente a sus vehículos
+        self.pantalla_resumen.ir_a.connect(lambda nombre: self.ir_a(INDICES[nombre]))
+        self.pantalla_clientes.ver_vehiculos_de.connect(self._ver_vehiculos_de)
 
         derecha = QWidget()
         diseno_derecha = QVBoxLayout(derecha)
@@ -75,9 +102,9 @@ class VentanaPrincipal(QMainWindow):
         diseno.addWidget(derecha, 1)
         self.setCentralWidget(central)
 
-        # Al abrir, la opción marcada es Inventario (el Resumen llega después)
-        self.grupo.button(INDICE_INVENTARIO).setChecked(True)
-        self._mostrar(INDICE_INVENTARIO)
+        # Al abrir, la pantalla de inicio es el Resumen
+        self.grupo.button(INDICE_RESUMEN).setChecked(True)
+        self._mostrar(INDICE_RESUMEN)
 
     def _crear_barra_lateral(self, nombre):
         barra = QFrame()
@@ -164,14 +191,29 @@ class VentanaPrincipal(QMainWindow):
         self.pantallas.setCurrentIndex(indice)
         self.ubicacion.setText(OPCIONES[indice][0])
 
+    def ir_a(self, indice):
+        """Cambia de pantalla como si se hubiera dado clic en el menú."""
+        self.grupo.button(indice).setChecked(True)
+        self._mostrar(indice)
+
+    def _ver_vehiculos_de(self, id_cliente, nombre):
+        self.pantalla_vehiculos.filtrar_por_cliente(id_cliente, nombre)
+        self.ir_a(INDICE_VEHICULOS)
+
     def cerrar_sesion(self):
-        self.cliente_api.cerrar_sesion()
+        self.controladores.login.cerrar_sesion()
         self.sesion_cerrada.emit()
 
     def _al_vencer_sesion(self, detalle):
-        # Si hay un diálogo abierto, se cierra primero
-        modal = QApplication.activeModalWidget()
-        if modal is not None and modal is not self:
+        # Solo la primera vez: las llamadas que sigan también responden 401
+        if self._sesion_vencida:
+            return
+        self._sesion_vencida = True
+        # Se cierran todos los diálogos abiertos, del de arriba al de abajo
+        for _vuelta in range(MAXIMO_DIALOGOS):
+            modal = QApplication.activeModalWidget()
+            if modal is None or modal is self or not hasattr(modal, "reject"):
+                break
             modal.reject()
         # Se avisa cuando termine lo que se está haciendo (después de manejar el error)
         QTimer.singleShot(0, lambda: self.sesion_vencida.emit(detalle))

@@ -11,29 +11,20 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from controladores.cliente_api import ErrorApi
-from controladores.validaciones import revisar_refaccion
-from vistas.componentes import CursorEspera, Mensaje
+from vistas.componentes import Mensaje, ejecutar_con_espera
 from vistas.estilos import TONOS
-from vistas.formato import calcular_estado_stock
 
 LARGO_NOMBRE = 100
-LARGO_DESCRIPCION = 255
 CAMPOS = ("nombre", "descripcion", "cantidad", "stock_minimo", "precio_unitario")
 
 
-def _entero_no_negativo(texto):
-    """El número si el texto es un entero >= 0; si no, None."""
-    limpio = texto.strip()
-    return int(limpio) if limpio.isdecimal() else None
-
-
 class DialogoRefaccion(QDialog):
-    def __init__(self, cliente_api, pieza=None, parent=None):
+    def __init__(self, controladores, pieza=None, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.pieza = pieza
         self.pieza_guardada = None
+        self.mensaje_exito = ""
         self.setModal(True)
         self.setWindowTitle("Editar refacción" if pieza else "Nueva refacción")
         self.setMinimumWidth(640)
@@ -123,12 +114,8 @@ class DialogoRefaccion(QDialog):
             rejilla.addWidget(self._etiqueta(ayuda, "Ayuda"), fila + 3, columna, 1, columnas)
 
     def _actualizar_aviso(self):
-        cantidad = _entero_no_negativo(self.cantidad.text())
-        minimo = _entero_no_negativo(self.stock_minimo.text())
-        nivel = None
-        if cantidad is not None and minimo is not None:
-            # RN-16: la misma fórmula del backend, solo para avisar
-            nivel = calcular_estado_stock(cantidad, minimo)
+        # RN-16: el controlador pide el nivel al Modelo (None si los textos no son enteros >= 0)
+        nivel = self.controladores.inventario.nivel_de_stock(self.cantidad.text(), self.stock_minimo.text())
 
         if nivel == "bajo":
             texto, tono = "Con estos datos la pieza quedará en Stock bajo.", "amarillo"
@@ -152,44 +139,26 @@ class DialogoRefaccion(QDialog):
 
     def guardar(self):
         self.mensaje.mostrar("error", "")
+        # Solo los textos de los controles; el controlador valida, convierte y guarda
         campos = {
             "nombre": self.nombre.text(),
+            "descripcion": self.descripcion.toPlainText(),
             "cantidad": self.cantidad.text(),
             "stock_minimo": self.stock_minimo.text(),
             "precio_unitario": self.precio_unitario.text(),
         }
-        errores = revisar_refaccion(campos)
-        self._mostrar_errores(errores)
-        if errores:
-            return
-
-        descripcion = self.descripcion.toPlainText().strip()[:LARGO_DESCRIPCION]
-        datos = {
-            "nombre": campos["nombre"],
-            "descripcion": descripcion or None,
-            "cantidad": int(campos["cantidad"].strip()),
-            "stock_minimo": int(campos["stock_minimo"].strip()),
-            # El dinero va como texto: nunca pasa por float
-            "precio_unitario": campos["precio_unitario"].strip(),
-        }
-
+        id_pieza = None if self.pieza is None else self.pieza.id_pieza
         self.guardar_boton.setEnabled(False)
-        try:
-            with CursorEspera():
-                if self.pieza is None:
-                    self.pieza_guardada = self.cliente_api.crear_pieza(datos)
-                else:
-                    self.pieza_guardada = self.cliente_api.actualizar_pieza(self.pieza.id_pieza, datos)
-        except ErrorApi as error:
-            if error.estado == 401:
-                # RN-13: la sesión venció; la ventana principal regresa al login
-                self.reject()
-                return
-            # Lo escrito no se pierde: solo se muestran los errores
-            self.mensaje.mostrar("error", error.detalle)
-            self._mostrar_errores({e.get("campo"): e.get("mensaje", "") for e in error.errores})
-            return
-        finally:
-            self.guardar_boton.setEnabled(True)
+        resultado = ejecutar_con_espera(self.controladores.inventario.guardar_pieza, self.mensaje, campos, id_pieza)
+        self.guardar_boton.setEnabled(True)
 
-        self.accept()
+        if resultado.sesion_vencida:
+            # RN-13: la sesión venció; la ventana principal regresa al login
+            self.reject()
+            return
+        # Lo escrito no se pierde: solo se muestran los errores bajo cada campo
+        self._mostrar_errores(resultado.errores)
+        if resultado.exito:
+            self.pieza_guardada = resultado.dato
+            self.mensaje_exito = resultado.mensaje
+            self.accept()
