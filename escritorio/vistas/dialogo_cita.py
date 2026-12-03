@@ -13,27 +13,25 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from controladores.validaciones import revisar_cita
 from vistas.componentes import DialogoBase, boton
 from vistas.dialogo_vehiculo import DialogoVehiculo
-from vistas.formato import fecha_hora_para_api
 
-LARGO_MOTIVO = 255
 ESTADOS_CERRADOS = ("Terminada", "Cancelada")
 
 
 # HERENCIA: DialogoCita hereda de DialogoBase
 class DialogoCita(DialogoBase):
-    def __init__(self, cliente_api, ticket=None, parent=None):
+    def __init__(self, controladores, ticket=None, parent=None):
         self.ticket = ticket
         es_edicion = ticket is not None
         super().__init__(
-            cliente_api,
+            controladores,
             "Editar cita" if es_edicion else "Agendar nueva cita",
             "Registra la visita de un vehículo y el servicio solicitado.",
             parent,
         )
         self.cita_guardada = None
+        self.mensaje_exito = ""
 
         # Cliente y vehículo: listas al agendar, texto fijo al editar
         if es_edicion:
@@ -93,9 +91,9 @@ class DialogoCita(DialogoBase):
     # ---------- Carga ----------
 
     def _cargar_clientes(self):
-        correcto, clientes = self.llamar(self.cliente_api.listar_clientes)
-        if correcto:
-            for cliente in clientes:
+        resultado = self.llamar(self.controladores.clientes.listar_activos)
+        if resultado.exito:
+            for cliente in resultado.dato:
                 self.cliente.addItem(cliente.nombre, cliente.id_cliente)
 
     def _cargar_vehiculos(self, _indice=None):
@@ -107,9 +105,10 @@ class DialogoCita(DialogoBase):
         id_cliente = self.cliente.currentData()
         if id_cliente is None:
             return
-        correcto, vehiculos = self.llamar(self.cliente_api.listar_vehiculos, None, id_cliente)
-        if not correcto:
+        resultado = self.llamar(self.controladores.vehiculos.listar, None, id_cliente, False)
+        if not resultado.exito:
             return
+        vehiculos = resultado.dato
         for vehiculo in vehiculos:
             self.vehiculo.addItem(f"{vehiculo.placas} · {vehiculo.marca} {vehiculo.modelo}", vehiculo.id_vehiculo)
         self.vehiculo.setEnabled(bool(vehiculos))
@@ -119,7 +118,7 @@ class DialogoCita(DialogoBase):
             self.vehiculo.setCurrentIndex(1)
 
     def _registrar_vehiculo(self):
-        dialogo = DialogoVehiculo(self.cliente_api, id_cliente=self.cliente.currentData(), parent=self)
+        dialogo = DialogoVehiculo(self.controladores, id_cliente=self.cliente.currentData(), parent=self)
         if dialogo.exec() == QDialog.DialogCode.Accepted:
             self._cargar_vehiculos()
 
@@ -142,35 +141,19 @@ class DialogoCita(DialogoBase):
     # POLIMORFISMO: sobrescribe guardar() de DialogoBase
     def guardar(self):
         es_edicion = self.ticket is not None
+        # Solo textos de los controles: el controlador valida, arma la fecha local sin zona y guarda
         campos = {
             "id_cliente": None if es_edicion else self.cliente.currentData(),
             "id_vehiculo": None if es_edicion else self.vehiculo.currentData(),
+            "fecha": self.fecha.date().toString("yyyy-MM-dd"),
+            "hora": self.hora.time().toString("HH:mm"),
             "motivo": self.motivo.toPlainText(),
             "costo_mano_obra": self.costo.text(),
         }
-        errores = revisar_cita(campos, es_edicion)
-        self.mostrar_errores(errores)
-        if errores:
-            return
-
-        costo = campos["costo_mano_obra"].strip()
-        datos = {
-            # Hora local sin zona, pegando textos: "2026-12-05" + "T" + "19:30" + ":00"
-            "fecha": fecha_hora_para_api(
-                self.fecha.date().toString("yyyy-MM-dd"), self.hora.time().toString("HH:mm")
-            ),
-            "motivo": campos["motivo"].strip()[:LARGO_MOTIVO],
-            # El dinero va como texto; vacío cuenta como 0
-            "costo_mano_obra": costo or "0",
-        }
-
         self.guardar_boton.setEnabled(False)
-        if es_edicion:
-            correcto, cita = self.llamar(self.cliente_api.actualizar_cita, self.ticket.id_cita, datos)
-        else:
-            datos["id_vehiculo"] = int(campos["id_vehiculo"])
-            correcto, cita = self.llamar(self.cliente_api.crear_cita, datos)
+        resultado = self.llamar(self.controladores.citas.guardar_cita, campos, self.ticket)
         self.guardar_boton.setEnabled(True)
-        if correcto:
-            self.cita_guardada = cita
+        if resultado.exito:
+            self.cita_guardada = resultado.dato
+            self.mensaje_exito = resultado.mensaje
             self.accept()

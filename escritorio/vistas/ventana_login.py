@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from modelos.acceso_datos import ErrorApi
 from vistas.componentes import CursorEspera, Mensaje
 
 
@@ -44,9 +43,9 @@ def crear_marca(tamano_logo=40):
 class VentanaLogin(QWidget):
     sesion_iniciada = Signal()
 
-    def __init__(self, cliente_api, aviso=None, parent=None):
+    def __init__(self, controladores, aviso=None, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.setWindowTitle("Taller Auto Green · Iniciar sesión")
         self.resize(900, 560)
         self.setMinimumSize(800, 520)
@@ -160,38 +159,30 @@ class VentanaLogin(QWidget):
 
     def entrar(self):
         self.mensaje.mostrar("error", "")
-        usuario = self.usuario.text()
-        password = self.password.text()
-
-        # Revisión rápida: no se llama a la API con campos vacíos
-        self._mostrar_error(self.error_usuario, "El usuario es obligatorio" if not usuario.strip() else "")
-        self._mostrar_error(self.error_password, "La contraseña es obligatoria" if not password else "")
-        if not usuario.strip() or not password:
-            return
+        self._mostrar_error(self.error_usuario, "")
+        self._mostrar_error(self.error_password, "")
 
         self.boton.setEnabled(False)
         self.boton.setText("Entrando…")
         QApplication.processEvents()
-        try:
-            with CursorEspera():
-                self.cliente_api.iniciar_sesion(usuario, password)
-        except ErrorApi as error:
-            if error.estado == 401:
-                self.mensaje.mostrar("error", error.detalle)
-                self.password.clear()
-                self.password.setFocus()
-            elif error.errores:
-                # 400 o 422: cada error bajo su campo
-                por_campo = {e.get("campo"): e.get("mensaje", "") for e in error.errores}
-                self._mostrar_error(self.error_usuario, por_campo.get("usuario", ""))
-                self._mostrar_error(self.error_password, por_campo.get("password", ""))
-                if "usuario" not in por_campo and "password" not in por_campo:
-                    self.mensaje.mostrar("error", error.detalle)
-            else:
-                self.mensaje.mostrar("error", error.detalle)
-            return
-        finally:
-            self.boton.setEnabled(True)
-            self.boton.setText("Entrar al sistema")
+        with CursorEspera():
+            # El controlador revisa los campos vacíos y llama al Modelo
+            resultado = self.controladores.login.iniciar_sesion(self.usuario.text(), self.password.text())
+        self.boton.setEnabled(True)
+        self.boton.setText("Entrar al sistema")
 
-        self.sesion_iniciada.emit()
+        if resultado.exito:
+            self.sesion_iniciada.emit()
+            return
+        errores = resultado.errores
+        if errores:
+            # Campos vacíos (o 400/422 de la API): cada error bajo su campo
+            self._mostrar_error(self.error_usuario, errores.get("usuario", ""))
+            self._mostrar_error(self.error_password, errores.get("password", ""))
+            if "usuario" not in errores and "password" not in errores:
+                self.mensaje.mostrar("error", resultado.mensaje)
+        else:
+            # Usuario o contraseña incorrectos, o sin conexión: el mensaje y se borra la contraseña
+            self.mensaje.mostrar("error", resultado.mensaje)
+            self.password.clear()
+            self.password.setFocus()

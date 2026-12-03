@@ -123,6 +123,7 @@ Las clases se marcan en el código con los comentarios `# HERENCIA` y `# POLIMOR
 | Jerarquía | Clases hijas | Métodos que sobrescriben | Archivo |
 |---|---|---|---|
 | `Entidad` (clase abstracta, `ABC`) | `Pieza`, `ClienteCorto` → `Cliente`, `VehiculoCorto` → `Vehiculo` y `Cita` | `desde_json()`, `a_diccionario()` y `describir()`. `Cliente` y `Vehiculo` vuelven a sobrescribir lo de su padre "corto" (herencia de varios niveles) | `modelos/entidad.py` y un archivo por entidad en `modelos/` |
+| `ControladorBase` | `ControladorLogin`, `ControladorInventario`, `ControladorClientes`, `ControladorVehiculos`, `ControladorCitas` y `ControladorResumen` | Heredan `ejecutar()` (llama al Modelo y atrapa `ErrorApi`, `ValueError` y cualquier otro error), `error_de_formulario()` y `texto_de()`, que usa el `describir()` polimórfico de cualquier `Entidad`. `ControladorLogin` maneja su propio 401 (en el login no es sesión vencida, sino credenciales incorrectas) | `controladores/controlador_base.py` y un `controlador_*.py` por módulo |
 | `DialogoBase` (hereda de `QDialog`) | `DialogoCita`, `DialogoCliente` y `DialogoVehiculo` | `guardar()`: en `DialogoBase` lanza `NotImplementedError` y el botón principal siempre llama a `self.guardar()`, así que cada formulario guarda a su manera | `vistas/componentes.py` y `vistas/dialogo_*.py` |
 
 - `Entidad` no se puede instanciar: tiene métodos abstractos. Guarda el `id` como atributo privado, solo con getter.

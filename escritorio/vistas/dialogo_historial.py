@@ -11,16 +11,16 @@ from vistas.componentes import (
     celda_texto,
     centrar,
     crear_tabla,
-    llamar_api,
+    ejecutar_con_espera,
 )
 from vistas.formato import formato_dinero, formato_fecha, formato_hora
 from vistas.pantalla_citas import abrir_detalle
 
 
 class DialogoHistorial(QDialog):
-    def __init__(self, cliente_api, id_vehiculo, parent=None):
+    def __init__(self, controladores, id_vehiculo, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.id_vehiculo = id_vehiculo
         self.citas = []
         self.setModal(True)
@@ -55,14 +55,17 @@ class DialogoHistorial(QDialog):
         self.cargar()
 
     def _llamar(self, funcion, *argumentos):
-        correcto, resultado = llamar_api(funcion, self.mensaje, *argumentos)
-        if not correcto and resultado.estado == 401:
+        """Llama al controlador. Devuelve (True, dato) o (False, Resultado con el error)."""
+        resultado = ejecutar_con_espera(funcion, self.mensaje, *argumentos)
+        if resultado.sesion_vencida:
             # RN-13: el diálogo se cierra y la ventana principal regresa al login
             QTimer.singleShot(0, self.reject)
-        return correcto, resultado
+        if resultado.exito:
+            return True, resultado.dato
+        return False, resultado
 
     def cargar(self):
-        correcto, vehiculo = self._llamar(self.cliente_api.obtener_vehiculo, self.id_vehiculo)
+        correcto, vehiculo = self._llamar(self.controladores.vehiculos.obtener, self.id_vehiculo)
         if not correcto:
             self.tabla.hide()
             return
@@ -70,7 +73,7 @@ class DialogoHistorial(QDialog):
         self.subtitulo.setText(f"{vehiculo.placas} · {vehiculo.cliente.nombre}")
 
         # RF-12: todas las citas del vehículo, la más reciente primero
-        correcto, citas = self._llamar(self.cliente_api.historial_vehiculo, self.id_vehiculo)
+        correcto, citas = self._llamar(self.controladores.vehiculos.historial, self.id_vehiculo)
         if not correcto:
             return
         self.citas = citas
@@ -89,5 +92,5 @@ class DialogoHistorial(QDialog):
             )
 
     def ver(self, cita):
-        if abrir_detalle(self.cliente_api, cita.id_cita, self):
+        if abrir_detalle(self.controladores, cita.id_cita, self):
             self.cargar()

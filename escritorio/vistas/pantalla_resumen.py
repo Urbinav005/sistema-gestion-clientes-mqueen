@@ -13,7 +13,7 @@ from vistas.componentes import (
     celda_texto,
     centrar,
     crear_tabla,
-    llamar_api,
+    ejecutar_con_espera,
     titulo_pagina,
 )
 from vistas.dialogo_cita import DialogoCita
@@ -51,9 +51,9 @@ class PantallaResumen(QWidget):
     # La ventana principal cambia a la pantalla con ese nombre ("citas", "inventario"…)
     ir_a = Signal(str)
 
-    def __init__(self, cliente_api, parent=None):
+    def __init__(self, controladores, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.citas = []
 
         # RN-06, RN-02, RN-16: los conteos vienen del backend
@@ -118,9 +118,10 @@ class PantallaResumen(QWidget):
             self.cargar()
 
     def cargar(self):
-        correcto, resumen = llamar_api(self.cliente_api.resumen_general, self.mensaje)
-        if not correcto:
+        resultado = ejecutar_con_espera(self.controladores.resumen.cargar, self.mensaje)
+        if not resultado.exito:
             return False
+        resumen = resultado.dato
         if self.mensaje.tipo == "error":
             self.mensaje.mostrar("error", "")
 
@@ -183,13 +184,13 @@ class PantallaResumen(QWidget):
     # ---------- Acciones ----------
 
     def ver(self, cita):
-        if abrir_detalle(self.cliente_api, cita.id_cita, self):
+        if abrir_detalle(self.controladores, cita.id_cita, self):
             self.cargar()
 
     def agendar(self):
-        dialogo = DialogoCita(self.cliente_api, parent=self)
+        dialogo = DialogoCita(self.controladores, parent=self)
         if dialogo.exec() != QDialog.DialogCode.Accepted:
             return
         self.cargar()
-        abrir_detalle(self.cliente_api, dialogo.cita_guardada.id_cita, self, aviso="Cita guardada")
+        abrir_detalle(self.controladores, dialogo.cita_guardada.id_cita, self, aviso=dialogo.mensaje_exito)
         self.cargar()

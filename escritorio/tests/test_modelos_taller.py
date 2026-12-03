@@ -6,7 +6,8 @@ from decimal import Decimal
 from modelos.cita import Cita
 from modelos.cliente import Cliente
 from modelos.vehiculo import Vehiculo
-from vistas.formato import fecha_hora_para_api, formato_fecha, formato_hora, lunes_de
+from controladores.fechas import fecha_hora_para_api
+from vistas.formato import formato_fecha, formato_hora, lunes_de
 
 CLIENTE_CORTO = {"id_cliente": 5, "nombre": "PRUEBA Ramon", "telefono": "6181234567", "activo": False}
 VEHICULO = {

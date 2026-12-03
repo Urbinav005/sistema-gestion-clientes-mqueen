@@ -8,7 +8,7 @@ from modelos.cita import Cita, Ticket
 from modelos.cliente import Cliente
 from modelos.pieza import Pieza
 from modelos.resumen import ResumenGeneral
-from vistas.formato import fecha_hora_para_api
+from controladores.fechas import fecha_hora_para_api
 
 URL = "http://api-de-prueba/api"
 

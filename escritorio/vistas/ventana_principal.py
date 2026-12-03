@@ -55,23 +55,23 @@ class VentanaPrincipal(QMainWindow):
     sesion_cerrada = Signal()
     sesion_vencida = Signal(str)
 
-    def __init__(self, cliente_api, parent=None):
+    def __init__(self, controladores, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.setWindowTitle("Taller Auto Green · Sistema administrativo")
         self.setMinimumSize(1100, 700)
         # RN-13: cualquier 401 regresa al login (una sola vez)
-        self.cliente_api.al_vencer_sesion = self._al_vencer_sesion
+        self.controladores.login.al_vencer_sesion(self._al_vencer_sesion)
         self._sesion_vencida = False
 
-        nombre = cliente_api.administrador.nombre if cliente_api.administrador else "Administrador"
+        nombre = self.controladores.login.nombre_administrador()
 
         # Una pantalla por opción del menú, en el mismo orden
-        self.pantalla_resumen = PantallaResumen(cliente_api)
-        self.pantalla_clientes = PantallaClientes(cliente_api)
-        self.pantalla_citas = PantallaCitas(cliente_api)
-        self.pantalla_vehiculos = PantallaVehiculos(cliente_api)
-        self.pantalla_inventario = PantallaInventario(cliente_api)
+        self.pantalla_resumen = PantallaResumen(controladores)
+        self.pantalla_clientes = PantallaClientes(controladores)
+        self.pantalla_citas = PantallaCitas(controladores)
+        self.pantalla_vehiculos = PantallaVehiculos(controladores)
+        self.pantalla_inventario = PantallaInventario(controladores)
         self.pantallas = QStackedWidget()
         for pantalla in (
             self.pantalla_resumen,
@@ -201,7 +201,7 @@ class VentanaPrincipal(QMainWindow):
         self.ir_a(INDICE_VEHICULOS)
 
     def cerrar_sesion(self):
-        self.cliente_api.cerrar_sesion()
+        self.controladores.login.cerrar_sesion()
         self.sesion_cerrada.emit()
 
     def _al_vencer_sesion(self, detalle):

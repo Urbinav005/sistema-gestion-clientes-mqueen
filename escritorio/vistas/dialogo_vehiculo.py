@@ -2,28 +2,22 @@
 # Si se abre desde un cliente, llega con ese cliente ya elegido.
 from PySide6.QtWidgets import QComboBox, QLineEdit
 
-from controladores.validaciones import revisar_vehiculo
 from vistas.componentes import DialogoBase
-
-
-def entero_opcional(texto):
-    """Vacío → None; si no, el número entero."""
-    limpio = texto.strip()
-    return None if limpio == "" else int(limpio)
 
 
 # HERENCIA: DialogoVehiculo hereda de DialogoBase
 class DialogoVehiculo(DialogoBase):
-    def __init__(self, cliente_api, vehiculo=None, id_cliente=None, parent=None):
+    def __init__(self, controladores, vehiculo=None, id_cliente=None, parent=None):
         self.vehiculo = vehiculo
         es_edicion = vehiculo is not None
         super().__init__(
-            cliente_api,
+            controladores,
             "Editar vehículo" if es_edicion else "Registrar vehículo",
             "Completa los datos del vehículo.",
             parent,
         )
         self.vehiculo_guardado = None
+        self.mensaje_exito = ""
 
         # RN-12: el cliente se elige de la lista de clientes activos
         self.cliente = QComboBox()
@@ -45,9 +39,9 @@ class DialogoVehiculo(DialogoBase):
         self.agregar_campo(12, 0, "Kilometraje", self.kilometraje, "kilometraje", "Opcional.")
         self.guardar_boton = self.agregar_botones("Guardar vehículo")
 
-        correcto, clientes = self.llamar(self.cliente_api.listar_clientes)
-        if correcto:
-            for cliente in clientes:
+        resultado = self.llamar(self.controladores.clientes.listar_activos)
+        if resultado.exito:
+            for cliente in resultado.dato:
                 self.cliente.addItem(cliente.nombre, cliente.id_cliente)
 
         if es_edicion:
@@ -62,6 +56,7 @@ class DialogoVehiculo(DialogoBase):
 
     # POLIMORFISMO: sobrescribe guardar() de DialogoBase
     def guardar(self):
+        # Solo textos de los controles (y el id del cliente elegido): el controlador valida y guarda
         campos = {
             "id_cliente": self.cliente.currentData(),
             "placas": self.placas.text(),
@@ -70,25 +65,11 @@ class DialogoVehiculo(DialogoBase):
             "anio": self.anio.text(),
             "kilometraje": self.kilometraje.text(),
         }
-        errores = revisar_vehiculo(campos)
-        self.mostrar_errores(errores)
-        if errores:
-            return
-
-        datos = {
-            "id_cliente": int(campos["id_cliente"]),
-            "placas": campos["placas"],
-            "marca": campos["marca"],
-            "modelo": campos["modelo"],
-            "anio": entero_opcional(campos["anio"]),
-            "kilometraje": entero_opcional(campos["kilometraje"]),
-        }
+        id_vehiculo = None if self.vehiculo is None else self.vehiculo.id_vehiculo
         self.guardar_boton.setEnabled(False)
-        if self.vehiculo is None:
-            correcto, guardado = self.llamar(self.cliente_api.crear_vehiculo, datos)
-        else:
-            correcto, guardado = self.llamar(self.cliente_api.actualizar_vehiculo, self.vehiculo.id_vehiculo, datos)
+        resultado = self.llamar(self.controladores.vehiculos.guardar_vehiculo, campos, id_vehiculo)
         self.guardar_boton.setEnabled(True)
-        if correcto:
-            self.vehiculo_guardado = guardado
+        if resultado.exito:
+            self.vehiculo_guardado = resultado.dato
+            self.mensaje_exito = resultado.mensaje
             self.accept()

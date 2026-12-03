@@ -9,7 +9,7 @@ from vistas.componentes import (
     celda_botones,
     celda_texto,
     crear_tabla,
-    llamar_api,
+    ejecutar_con_espera,
     titulo_pagina,
 )
 from vistas.dialogo_cliente import DialogoCliente
@@ -29,9 +29,9 @@ class PantallaClientes(QWidget):
     # La ventana principal cambia a Vehículos filtrada por este cliente
     ver_vehiculos_de = Signal(int, str)
 
-    def __init__(self, cliente_api, parent=None):
+    def __init__(self, controladores, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.clientes = []
 
         nuevo = boton("+ Nuevo cliente", "BotonPrincipal", self.nuevo)
@@ -91,11 +91,12 @@ class PantallaClientes(QWidget):
     def cargar(self):
         # La búsqueda la resuelve el backend
         buscar = self.buscador.text()
-        correcto, clientes = llamar_api(
-            self.cliente_api.listar_clientes, self.mensaje, buscar, self.ver_inactivos.isChecked()
+        resultado = ejecutar_con_espera(
+            self.controladores.clientes.listar, self.mensaje, buscar, self.ver_inactivos.isChecked()
         )
-        if not correcto:
+        if not resultado.exito:
             return False
+        clientes = resultado.dato
         if self.mensaje.tipo == "error":
             self.mensaje.mostrar("error", "")
         self.clientes = clientes
@@ -140,28 +141,30 @@ class PantallaClientes(QWidget):
             self.mensaje.mostrar("exito", aviso)
 
     def nuevo(self):
-        if DialogoCliente(self.cliente_api, parent=self).exec() == QDialog.DialogCode.Accepted:
-            self._recargar_con("Cliente guardado")
+        dialogo = DialogoCliente(self.controladores, parent=self)
+        if dialogo.exec() == QDialog.DialogCode.Accepted:
+            self._recargar_con(dialogo.mensaje_exito)
 
     def editar(self, cliente):
-        if DialogoCliente(self.cliente_api, cliente, self).exec() == QDialog.DialogCode.Accepted:
-            self._recargar_con("Cliente guardado")
+        dialogo = DialogoCliente(self.controladores, cliente, self)
+        if dialogo.exec() == QDialog.DialogCode.Accepted:
+            self._recargar_con(dialogo.mensaje_exito)
 
     def agregar_vehiculo(self, cliente):
-        dialogo = DialogoVehiculo(self.cliente_api, id_cliente=cliente.id_cliente, parent=self)
+        dialogo = DialogoVehiculo(self.controladores, id_cliente=cliente.id_cliente, parent=self)
         if dialogo.exec() == QDialog.DialogCode.Accepted:
-            self._recargar_con("Vehículo guardado")
+            self._recargar_con(dialogo.mensaje_exito)
 
     def dar_de_baja(self, cliente):
-        pregunta = f'¿Dar de baja a "{cliente.nombre}"? Sus vehículos dejarán de aparecer en las listas.'
-        if QMessageBox.question(self, "Dar de baja", pregunta) != QMessageBox.StandardButton.Yes:
+        clientes = self.controladores.clientes
+        if QMessageBox.question(self, "Dar de baja", clientes.confirmacion_baja(cliente)) != QMessageBox.StandardButton.Yes:
             return
         # 409: el cliente tiene citas pendientes o en proceso
-        correcto, _ = llamar_api(self.cliente_api.dar_de_baja_cliente, self.mensaje, cliente.id_cliente)
-        if correcto:
-            self._recargar_con("Cliente dado de baja")
+        resultado = ejecutar_con_espera(clientes.dar_de_baja, self.mensaje, cliente)
+        if resultado.exito:
+            self._recargar_con(resultado.mensaje)
 
     def reactivar(self, cliente):
-        correcto, _ = llamar_api(self.cliente_api.reactivar_cliente, self.mensaje, cliente.id_cliente)
-        if correcto:
-            self._recargar_con("Cliente reactivado")
+        resultado = ejecutar_con_espera(self.controladores.clientes.reactivar, self.mensaje, cliente)
+        if resultado.exito:
+            self._recargar_con(resultado.mensaje)

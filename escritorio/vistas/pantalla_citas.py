@@ -23,16 +23,12 @@ from vistas.componentes import (
     celda_texto,
     centrar,
     crear_tabla,
-    llamar_api,
+    ejecutar_con_espera,
     titulo_pagina,
 )
 from vistas.dialogo_cita import DialogoCita
 from vistas.dialogo_detalle_cita import DialogoDetalleCita
-from vistas.formato import MESES, TEXTO_DIA, fecha_para_api, formato_hora, lunes_de
-
-# RN-06: los únicos estados de una cita
-FILTROS = [("Todos", None), ("Pendiente", "Pendiente"), ("En proceso", "En proceso"),
-           ("Terminada", "Terminada"), ("Cancelada", "Cancelada")]
+from vistas.formato import MESES, TEXTO_DIA, formato_hora, lunes_de
 
 
 def texto_vehiculo(vehiculo):
@@ -41,9 +37,9 @@ def texto_vehiculo(vehiculo):
 
 
 class PantallaCitas(QWidget):
-    def __init__(self, cliente_api, parent=None):
+    def __init__(self, controladores, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         # "Hoy" se calcula al crear la pantalla
         self.hoy = date.today()
         self.dia = self.hoy
@@ -84,8 +80,10 @@ class PantallaCitas(QWidget):
 
         # Filtro de estado: la lista se pide de inmediato
         self.filtro = QComboBox()
-        for texto, valor in FILTROS:
-            self.filtro.addItem(texto, valor)
+        self.filtro.addItem("Todos", None)
+        # RN-06: los estados vienen del Modelo, a través del controlador
+        for estado in self.controladores.citas.estados():
+            self.filtro.addItem(estado, estado)
         self.filtro.setMinimumWidth(180)
         self.filtro.currentIndexChanged.connect(self.cargar)
         filtros = QHBoxLayout()
@@ -159,15 +157,15 @@ class PantallaCitas(QWidget):
             self.cargar()
 
     def cargar(self):
-        correcto, citas = llamar_api(
-            self.cliente_api.listar_citas, self.mensaje, fecha_para_api(self.dia), self.filtro.currentData()
+        # El controlador las devuelve ya ordenadas por hora
+        resultado = ejecutar_con_espera(
+            self.controladores.citas.listar_del_dia, self.mensaje, self.dia, self.filtro.currentData()
         )
-        if not correcto:
+        if not resultado.exito:
             return False
         if self.mensaje.tipo == "error":
             self.mensaje.mostrar("error", "")
-        # El backend las manda de la más reciente a la más antigua; aquí van por hora
-        self.citas = sorted(citas, key=lambda cita: cita.fecha)
+        self.citas = resultado.dato
         self._llenar_tabla()
         return True
 
@@ -188,21 +186,21 @@ class PantallaCitas(QWidget):
     # ---------- Acciones ----------
 
     def ver(self, cita):
-        if abrir_detalle(self.cliente_api, cita.id_cita, self):
+        if abrir_detalle(self.controladores, cita.id_cita, self):
             self.cargar()
 
     def agendar(self):
-        dialogo = DialogoCita(self.cliente_api, parent=self)
+        dialogo = DialogoCita(self.controladores, parent=self)
         if dialogo.exec() != QDialog.DialogCode.Accepted:
             return
         self.cargar()
         # Se abre el detalle de la cita nueva para agregarle refacciones
-        if abrir_detalle(self.cliente_api, dialogo.cita_guardada.id_cita, self, aviso="Cita guardada"):
+        if abrir_detalle(self.controladores, dialogo.cita_guardada.id_cita, self, aviso=dialogo.mensaje_exito):
             self.cargar()
 
 
-def abrir_detalle(cliente_api, id_cita, parent, aviso=None):
+def abrir_detalle(controladores, id_cita, parent, aviso=None):
     """Abre el detalle de una cita y devuelve True si hubo cambios."""
-    dialogo = DialogoDetalleCita(cliente_api, id_cita, parent, aviso)
+    dialogo = DialogoDetalleCita(controladores, id_cita, parent, aviso)
     dialogo.exec()
     return dialogo.hubo_cambios

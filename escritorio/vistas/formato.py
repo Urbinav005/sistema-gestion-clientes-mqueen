@@ -17,8 +17,7 @@ def formato_dinero(valor):
 
 
 # ---------- Fechas ----------
-# La API manda y recibe las fechas en hora local y sin zona ("2026-12-05T19:30:00").
-# Aquí nunca se convierten a otra zona.
+# Solo para mostrar. Las fechas que se mandan a la API se arman en controladores/fechas.py.
 
 # Por weekday(): lunes = 0 … domingo = 6
 TEXTO_DIA = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"]
@@ -37,16 +36,6 @@ def formato_fecha(fecha):
 def formato_hora(fecha):
     """datetime → "19:30"."""
     return f"{fecha.hour:02d}:{fecha.minute:02d}"
-
-
-def fecha_hora_para_api(texto_fecha, texto_hora):
-    """("2026-12-05", "19:30") → "2026-12-05T19:30:00": se pegan textos, sin zona."""
-    return f"{texto_fecha}T{texto_hora}:00"
-
-
-def fecha_para_api(dia):
-    """date → "2026-12-05", para el filtro ?fecha= de la agenda."""
-    return dia.isoformat()
 
 
 def lunes_de(dia):

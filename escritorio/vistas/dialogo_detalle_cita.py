@@ -24,7 +24,7 @@ from vistas.componentes import (
     celda_botones,
     celda_texto,
     crear_tabla,
-    llamar_api,
+    ejecutar_con_espera,
 )
 from vistas.dialogo_cita import DialogoCita
 from vistas.estilos import TONOS
@@ -35,9 +35,9 @@ TOPE_CANTIDAD = 999999
 
 
 class DialogoDetalleCita(QDialog):
-    def __init__(self, cliente_api, id_cita, parent=None, aviso=None):
+    def __init__(self, controladores, id_cita, parent=None, aviso=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.id_cita = id_cita
         self.ticket = None
         # Quien abrió el diálogo recarga su lista si hubo cambios
@@ -184,15 +184,18 @@ class DialogoDetalleCita(QDialog):
     # ---------- Carga ----------
 
     def _llamar(self, funcion, *argumentos):
-        correcto, resultado = llamar_api(funcion, self.mensaje, *argumentos)
-        if not correcto and resultado.estado == 401:
+        """Llama al controlador. Devuelve (True, dato) o (False, Resultado con el error)."""
+        resultado = ejecutar_con_espera(funcion, self.mensaje, *argumentos)
+        if resultado.sesion_vencida:
             # RN-13: el diálogo se cierra y la ventana principal regresa al login
             QTimer.singleShot(0, self.reject)
-        return correcto, resultado
+        if resultado.exito:
+            return True, resultado.dato
+        return False, resultado
 
     def cargar(self):
         """Pide el ticket y el inventario y vuelve a pintar todo. Devuelve True si salió bien."""
-        correcto, ticket = self._llamar(self.cliente_api.ticket_cita, self.id_cita)
+        correcto, ticket = self._llamar(self.controladores.citas.ticket, self.id_cita)
         if not correcto:
             return False
         self.ticket = ticket
@@ -203,7 +206,7 @@ class DialogoDetalleCita(QDialog):
 
     def _cargar_piezas(self):
         # RN-07: la lista muestra la existencia actual después de agregar o quitar
-        correcto, piezas = self._llamar(self.cliente_api.listar_inventario)
+        correcto, piezas = self._llamar(self.controladores.citas.piezas_disponibles)
         if not correcto:
             return False
         elegida = self.piezas.currentData()
@@ -269,7 +272,7 @@ class DialogoDetalleCita(QDialog):
         if pregunta and QMessageBox.question(self, self.windowTitle(), pregunta) != QMessageBox.StandardButton.Yes:
             return
         self.mensaje.mostrar("error", "")
-        correcto, _ = self._llamar(self.cliente_api.cambiar_estado_cita, self.id_cita, estado)
+        correcto, _ = self._llamar(self.controladores.citas.cambiar_estado, self.id_cita, estado)
         if correcto:
             self.hubo_cambios = True
             self.cargar()
@@ -287,11 +290,11 @@ class DialogoDetalleCita(QDialog):
         self._cambiar_estado("Cancelada", "¿Cancelar la cita? Las piezas registradas regresarán al inventario.")
 
     def editar(self):
-        dialogo = DialogoCita(self.cliente_api, self.ticket, self)
+        dialogo = DialogoCita(self.controladores, self.ticket, self)
         if dialogo.exec() == QDialog.DialogCode.Accepted:
             self.hubo_cambios = True
             if self.cargar():
-                self.mensaje.mostrar("exito", "Cita guardada")
+                self.mensaje.mostrar("exito", dialogo.mensaje_exito)
 
     # ---------- Refacciones ----------
 
@@ -306,12 +309,12 @@ class DialogoDetalleCita(QDialog):
 
         self.boton_agregar.setEnabled(False)
         correcto, resultado = self._llamar(
-            self.cliente_api.agregar_pieza_cita, self.id_cita, id_pieza, self.cantidad.value()
+            self.controladores.citas.agregar_pieza, self.id_cita, id_pieza, self.cantidad.value()
         )
         self.boton_agregar.setEnabled(True)
         if not correcto:
             # RN-01: "Stock insuficiente: solo hay N" va bajo la cantidad
-            por_campo = {e.get("campo"): e.get("mensaje", "") for e in resultado.errores}
+            por_campo = resultado.errores
             if por_campo:
                 self.mensaje.mostrar("error", "")
                 self.error_cantidad.setText(por_campo.get("cantidad", ""))
@@ -339,7 +342,7 @@ class DialogoDetalleCita(QDialog):
             return
         self.mensaje.mostrar("error", "")
         self.aviso_stock.hide()
-        correcto, ticket = self._llamar(self.cliente_api.quitar_pieza_cita, self.id_cita, renglon.id_pieza)
+        correcto, ticket = self._llamar(self.controladores.citas.quitar_pieza, self.id_cita, renglon.id_pieza)
         if correcto:
             self.hubo_cambios = True
             self.ticket = ticket

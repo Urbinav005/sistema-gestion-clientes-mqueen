@@ -9,7 +9,7 @@ from vistas.componentes import (
     celda_botones,
     celda_texto,
     crear_tabla,
-    llamar_api,
+    ejecutar_con_espera,
     titulo_pagina,
 )
 from vistas.dialogo_historial import DialogoHistorial
@@ -21,9 +21,9 @@ ESPERA_BUSQUEDA = 300
 
 
 class PantallaVehiculos(QWidget):
-    def __init__(self, cliente_api, parent=None):
+    def __init__(self, controladores, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.vehiculos = []
         # Filtro por cliente (None = todos)
         self.id_cliente = None
@@ -109,11 +109,12 @@ class PantallaVehiculos(QWidget):
     def cargar(self):
         # La búsqueda y el filtro por cliente los resuelve el backend
         buscar = self.buscador.text()
-        correcto, vehiculos = llamar_api(
-            self.cliente_api.listar_vehiculos, self.mensaje, buscar, self.id_cliente, self.ver_inactivos.isChecked()
+        resultado = ejecutar_con_espera(
+            self.controladores.vehiculos.listar, self.mensaje, buscar, self.id_cliente, self.ver_inactivos.isChecked()
         )
-        if not correcto:
+        if not resultado.exito:
             return False
+        vehiculos = resultado.dato
         if self.mensaje.tipo == "error":
             self.mensaje.mostrar("error", "")
         self.vehiculos = vehiculos
@@ -169,29 +170,30 @@ class PantallaVehiculos(QWidget):
 
     def registrar(self):
         # Si hay filtro por cliente, el diálogo llega con ese cliente elegido
-        dialogo = DialogoVehiculo(self.cliente_api, id_cliente=self.id_cliente, parent=self)
+        dialogo = DialogoVehiculo(self.controladores, id_cliente=self.id_cliente, parent=self)
         if dialogo.exec() == QDialog.DialogCode.Accepted:
-            self._recargar_con("Vehículo guardado")
+            self._recargar_con(dialogo.mensaje_exito)
 
     def editar(self, vehiculo):
-        if DialogoVehiculo(self.cliente_api, vehiculo, parent=self).exec() == QDialog.DialogCode.Accepted:
-            self._recargar_con("Vehículo guardado")
+        dialogo = DialogoVehiculo(self.controladores, vehiculo, parent=self)
+        if dialogo.exec() == QDialog.DialogCode.Accepted:
+            self._recargar_con(dialogo.mensaje_exito)
 
     def historial(self, vehiculo):
-        DialogoHistorial(self.cliente_api, vehiculo.id_vehiculo, self).exec()
+        DialogoHistorial(self.controladores, vehiculo.id_vehiculo, self).exec()
         # Desde el historial se pueden cambiar citas: la última visita puede cambiar
         self.cargar()
 
     def dar_de_baja(self, vehiculo):
-        pregunta = f"¿Dar de baja el vehículo {vehiculo.placas}?"
-        if QMessageBox.question(self, "Dar de baja", pregunta) != QMessageBox.StandardButton.Yes:
+        vehiculos = self.controladores.vehiculos
+        if QMessageBox.question(self, "Dar de baja", vehiculos.confirmacion_baja(vehiculo)) != QMessageBox.StandardButton.Yes:
             return
         # 409: el vehículo tiene citas pendientes o en proceso
-        correcto, _ = llamar_api(self.cliente_api.dar_de_baja_vehiculo, self.mensaje, vehiculo.id_vehiculo)
-        if correcto:
-            self._recargar_con("Vehículo dado de baja")
+        resultado = ejecutar_con_espera(vehiculos.dar_de_baja, self.mensaje, vehiculo)
+        if resultado.exito:
+            self._recargar_con(resultado.mensaje)
 
     def reactivar(self, vehiculo):
-        correcto, _ = llamar_api(self.cliente_api.reactivar_vehiculo, self.mensaje, vehiculo.id_vehiculo)
-        if correcto:
-            self._recargar_con("Vehículo reactivado")
+        resultado = ejecutar_con_espera(self.controladores.vehiculos.reactivar, self.mensaje, vehiculo)
+        if resultado.exito:
+            self._recargar_con(resultado.mensaje)

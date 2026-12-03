@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from modelos.acceso_datos import ErrorApi
 from vistas.estilos import TONOS
 from vistas.formato import TEXTO_ESTADO
 
@@ -219,28 +218,26 @@ class Mensaje(QLabel):
         self.show()
 
 
-def llamar_api(funcion, mensaje, *argumentos):
-    """Llama a la API con el cursor de espera. Devuelve (True, resultado) o (False, error).
+def ejecutar_con_espera(funcion, mensaje, *argumentos):
+    """Llama a un método del controlador con el cursor de espera y devuelve su Resultado.
 
-    Si falla, el detalle se muestra en el Mensaje. Con un 401 no se muestra nada:
-    la ventana principal regresa al login (RN-13).
+    Si falla, el mensaje del Resultado se muestra en el Mensaje. Con la sesión vencida no
+    se muestra nada: la ventana principal regresa al login (RN-13).
     """
-    try:
-        with CursorEspera():
-            return True, funcion(*argumentos)
-    except ErrorApi as error:
-        if error.estado != 401 and mensaje is not None:
-            mensaje.mostrar("error", error.detalle)
-        return False, error
+    with CursorEspera():
+        resultado = funcion(*argumentos)
+    if not resultado.exito and not resultado.sesion_vencida and mensaje is not None:
+        mensaje.mostrar("error", resultado.mensaje)
+    return resultado
 
 
 # HERENCIA: DialogoBase hereda de QDialog; DialogoCita, DialogoCliente y DialogoVehiculo heredan de él
 class DialogoBase(QDialog):
     """Ventana modal con título, subtítulo, un Mensaje y una rejilla de campos con su error debajo."""
 
-    def __init__(self, cliente_api, titulo, subtitulo, parent=None, ancho=640):
+    def __init__(self, controladores, titulo, subtitulo, parent=None, ancho=640):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.setModal(True)
         self.setWindowTitle(titulo)
         self.setMinimumWidth(ancho)
@@ -314,15 +311,14 @@ class DialogoBase(QDialog):
             etiqueta.setVisible(bool(texto))
 
     def llamar(self, funcion, *argumentos):
-        """Como llamar_api, pero además pone cada error de la API bajo su campo.
+        """Como ejecutar_con_espera, pero además pone cada error bajo su campo.
 
-        Con un 401 el diálogo se cierra solo; la ventana principal regresa al login (RN-13).
+        Con la sesión vencida el diálogo se cierra solo; la ventana principal regresa al login (RN-13).
         """
         self.mensaje.mostrar("error", "")
-        correcto, resultado = llamar_api(funcion, self.mensaje, *argumentos)
-        if not correcto:
-            if resultado.estado == 401:
-                QTimer.singleShot(0, self.reject)
-            else:
-                self.mostrar_errores({e.get("campo"): e.get("mensaje", "") for e in resultado.errores})
-        return correcto, resultado
+        resultado = ejecutar_con_espera(funcion, self.mensaje, *argumentos)
+        if resultado.sesion_vencida:
+            QTimer.singleShot(0, self.reject)
+        else:
+            self.mostrar_errores(resultado.errores)
+        return resultado

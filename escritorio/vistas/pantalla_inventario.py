@@ -17,8 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from modelos.acceso_datos import ErrorApi
-from vistas.componentes import CursorEspera, EtiquetaStock, Mensaje, TarjetaResumen
+from vistas.componentes import EtiquetaStock, Mensaje, TarjetaResumen, ejecutar_con_espera
 from vistas.dialogo_refaccion import DialogoRefaccion
 from vistas.formato import formato_dinero
 
@@ -43,9 +42,9 @@ def centrar(widget):
 
 
 class PantallaInventario(QWidget):
-    def __init__(self, cliente_api, parent=None):
+    def __init__(self, controladores, parent=None):
         super().__init__(parent)
-        self.cliente_api = cliente_api
+        self.controladores = controladores
         self.piezas = []
 
         # Encabezado
@@ -158,12 +157,10 @@ class PantallaInventario(QWidget):
 
     def cargar_resumen(self):
         # Siempre del inventario completo: no cambia con la búsqueda
-        try:
-            with CursorEspera():
-                resumen = self.cliente_api.resumen_inventario()
-        except ErrorApi as error:
-            self.mensaje.mostrar("error", error.detalle)
+        resultado = ejecutar_con_espera(self.controladores.inventario.resumen, self.mensaje)
+        if not resultado.exito:
             return False
+        resumen = resultado.dato
         # RN-05: valor del inventario calculado por el backend
         self.tarjeta_total.actualizar(
             resumen.total_piezas, f"Valor del inventario: {formato_dinero(resumen.valor_inventario)}"
@@ -177,12 +174,10 @@ class PantallaInventario(QWidget):
         # La búsqueda y el filtro los resuelve el backend
         buscar = self.buscador.text()
         estado = self.filtro.currentData()
-        try:
-            with CursorEspera():
-                self.piezas = self.cliente_api.listar_inventario(buscar=buscar, estado_stock=estado)
-        except ErrorApi as error:
-            self.mensaje.mostrar("error", error.detalle)
+        resultado = ejecutar_con_espera(self.controladores.inventario.listar, self.mensaje, buscar, estado)
+        if not resultado.exito:
             return False
+        self.piezas = resultado.dato
         self._limpiar_error()
         self._llenar_tabla(buscar.strip() != "" or estado != "")
         return True
@@ -236,10 +231,10 @@ class PantallaInventario(QWidget):
     # ---------- Acciones ----------
 
     def _abrir_dialogo(self, pieza=None):
-        dialogo = DialogoRefaccion(self.cliente_api, pieza, self)
+        dialogo = DialogoRefaccion(self.controladores, pieza, self)
         if dialogo.exec() == DialogoRefaccion.DialogCode.Accepted:
             if self.cargar():
-                self.mensaje.mostrar("exito", "Refacción guardada")
+                self.mensaje.mostrar("exito", dialogo.mensaje_exito)
 
     def nueva(self):
         self._abrir_dialogo()
@@ -248,19 +243,11 @@ class PantallaInventario(QWidget):
         self._abrir_dialogo(pieza)
 
     def eliminar(self, pieza):
-        respuesta = QMessageBox.question(
-            self,
-            "Eliminar refacción",
-            f'¿Eliminar "{pieza.nombre}"? Esta acción no se puede deshacer.',
-        )
+        inventario = self.controladores.inventario
+        respuesta = QMessageBox.question(self, "Eliminar refacción", inventario.confirmacion_eliminar(pieza))
         if respuesta != QMessageBox.StandardButton.Yes:
             return
-        try:
-            with CursorEspera():
-                self.cliente_api.eliminar_pieza(pieza.id_pieza)
-        except ErrorApi as error:
-            # Por ejemplo 409: la pieza ya se usó en citas
-            self.mensaje.mostrar("error", error.detalle)
-            return
-        if self.cargar():
-            self.mensaje.mostrar("exito", "Refacción eliminada")
+        # Por ejemplo 409: la pieza ya se usó en citas (el mensaje lo muestra ejecutar_con_espera)
+        resultado = ejecutar_con_espera(inventario.eliminar_pieza, self.mensaje, pieza)
+        if resultado.exito and self.cargar():
+            self.mensaje.mostrar("exito", resultado.mensaje)

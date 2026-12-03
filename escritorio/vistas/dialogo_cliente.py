@@ -2,23 +2,23 @@
 # El formato del teléfono y del correo lo revisa el backend.
 from PySide6.QtWidgets import QLineEdit
 
-from controladores.validaciones import revisar_cliente
 from vistas.componentes import DialogoBase
 
 
 # HERENCIA: DialogoCliente hereda de DialogoBase
 class DialogoCliente(DialogoBase):
-    def __init__(self, cliente_api, cliente=None, parent=None):
+    def __init__(self, controladores, cliente=None, parent=None):
         self.cliente = cliente
         es_edicion = cliente is not None
         super().__init__(
-            cliente_api,
+            controladores,
             "Editar cliente" if es_edicion else "Registrar cliente",
             "Actualiza los datos del cliente." if es_edicion
             else "Completa los datos para dar de alta a un nuevo cliente.",
             parent,
         )
         self.cliente_guardado = None
+        self.mensaje_exito = ""
 
         self.nombre = QLineEdit()
         self.nombre.setMaxLength(100)
@@ -44,25 +44,13 @@ class DialogoCliente(DialogoBase):
 
     # POLIMORFISMO: sobrescribe guardar() de DialogoBase
     def guardar(self):
-        campos = {"nombre": self.nombre.text(), "telefono": self.telefono.text()}
-        errores = revisar_cliente(campos)
-        self.mostrar_errores(errores)
-        if errores:
-            return
-
-        correo = self.correo.text().strip()
-        datos = {
-            "nombre": campos["nombre"],
-            "telefono": campos["telefono"],
-            # El correo es opcional: vacío se manda como None
-            "correo": correo or None,
-        }
+        # Solo textos de los controles: el controlador valida, crea el Cliente y guarda
+        campos = {"nombre": self.nombre.text(), "telefono": self.telefono.text(), "correo": self.correo.text()}
+        id_cliente = None if self.cliente is None else self.cliente.id_cliente
         self.guardar_boton.setEnabled(False)
-        if self.cliente is None:
-            correcto, guardado = self.llamar(self.cliente_api.crear_cliente, datos)
-        else:
-            correcto, guardado = self.llamar(self.cliente_api.actualizar_cliente, self.cliente.id_cliente, datos)
+        resultado = self.llamar(self.controladores.clientes.guardar_cliente, campos, id_cliente)
         self.guardar_boton.setEnabled(True)
-        if correcto:
-            self.cliente_guardado = guardado
+        if resultado.exito:
+            self.cliente_guardado = resultado.dato
+            self.mensaje_exito = resultado.mensaje
             self.accept()
