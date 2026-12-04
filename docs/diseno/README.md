@@ -3,6 +3,6 @@
    Archivos fuente de los diagramas del Sprint 0.
 
    - `casos_de_uso.puml` / `casos_de_uso.png`: diagrama de casos de uso (PlantUML).
-   - `alg01.dot` a `alg04.dot` y sus `.png`: diagramas de flujo de ALG-01 a ALG-04 (Graphviz, simbología ANSI/ISO 5807).
+   - Los diagramas de flujo de ALG-01 a ALG-04 están en `portafolio/A08/`.
 
    El documento completo está en `portafolio/A08/`.
