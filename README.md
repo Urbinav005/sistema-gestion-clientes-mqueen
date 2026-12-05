@@ -32,6 +32,12 @@ Qué puede hacer el administrador:
 
 Todas las capturas, de la web y del escritorio, están en [`docs/interfaz/`](docs/interfaz/).
 
+## Video
+
+Video de presentación del sistema: el problema del taller, el sistema funcionando y sus resultados.
+
+[Ver el video en Google Drive](https://drive.google.com/drive/folders/1jP8EG-d_Op1VjW-ca72yLi2V9gBfeqxJ?usp=sharing)
+
 ## Integrantes y roles
 
 | Integrante | Rol |
@@ -271,6 +277,8 @@ Estas pruebas no abren ventanas ni usan la red: revisan el acceso a la API (con 
 | Aplicación de escritorio | 42 | `pytest` en `escritorio/` |
 | Web, a mano | 44 | [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md) (PM-01 a PM-44) |
 | Escritorio, a mano | 12 | [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md) (EM-01 a EM-12) |
+
+Resultado de la última ejecución: pasaron todas, las 179 automáticas y las 56 manuales.
 
 Revisión del estilo del código:
 
