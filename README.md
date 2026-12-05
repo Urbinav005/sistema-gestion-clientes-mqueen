@@ -65,6 +65,7 @@ Trabajamos con la metodología ágil **Scrum**, organizando el trabajo en sprint
 - **GitHub:** repositorio del código y los documentos.
 - **GitHub Projects:** tablero Kanban.
 - **WhatsApp:** comunicación rápida y coordinación diaria.
+- **Claude (Anthropic):** asistente de IA para diseño técnico, código, pruebas y documentación. Ver "Declaración de uso de IA".
 
 ## Estructura del repositorio
 
@@ -319,6 +320,27 @@ Hecho por el **equipo Mqueen** (grupo 4A) para el Proyecto Integrador I de la Un
 - Luis Francisco Ortega Alvarado
 - Diego Emmanuel Guzmán Reyes
 - Gabriel de Jesús Navar Díaz
+
+## Declaración de uso de IA
+
+**Herramienta:** Claude (Anthropic), usado a través de Claude Code en Visual Studio Code.
+
+**Para qué se usó:**
+
+- **Diseño técnico:** proponer cómo dividir el desarrollo en fases (backend, web, escritorio y cierre), qué archivos, rutas de la API y pruebas tendría cada una, y revisar el código de cada fase contra ese diseño y las reglas de negocio (RN-01 a RN-16).
+- **Código:** escribir el backend (FastAPI y SQLAlchemy), la aplicación web (React con Vite) y la aplicación de escritorio (PySide6, con MVC, herencia, polimorfismo y encapsulamiento), siguiendo los requisitos y las decisiones del equipo.
+- **Pruebas automáticas:** escribir las pruebas con `pytest` (137 del backend y 42 del escritorio).
+- **Documentación técnica:** borradores del `README.md`, la guía de instalación, `docs/arquitectura.md`, `docs/requisitos.md`, `docs/pruebas-manuales.md`, `CONTRIBUTING.md`, los scripts de `db/` y el diagrama de clases.
+- **Divulgación:** diseño visual del cartel y de la presentación, y las gráficas de resultados, siempre con los datos que obtuvo el equipo.
+
+**Lo que hizo el equipo:**
+
+- Definió el problema con el taller, los requisitos, las historias de usuario, las reglas de negocio y los mockups de las pantallas.
+- Aprobó cada diseño antes de programarlo y cada fase después de probarla en su propia computadora; los pull requests los revisó un compañero.
+- Corrió las 56 pruebas manuales y la validación con la encargada del taller (cuestionario SUS), y registró los resultados reales.
+- Estudió el código para poder explicarlo y modificarlo en vivo, con una guía de estudio y ejercicios.
+
+**Lo que no se hizo con IA:** los resultados de las pruebas manuales, la validación con el taller, las reflexiones y las conclusiones son del equipo, con datos reales.
 
 ## Problemas comunes
 
