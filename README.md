@@ -8,12 +8,35 @@ Repositorio del equipo para el proyecto integrador de la asignatura **Proyecto I
 
 ## El sistema
 
-Aplicación web para el **Taller Mecánico Auto Green** que gestiona el inventario de refacciones y lo relaciona con clientes, vehículos y citas de servicio. Solo hay un tipo de usuario: el administrador.
+Sistema web y de escritorio para el **Taller Mecánico Auto Green** que gestiona el inventario de refacciones y lo relaciona con clientes, vehículos y citas de servicio. Solo hay un tipo de usuario: el administrador.
 
 - **Backend:** Python, FastAPI, SQLAlchemy y PostgreSQL. Está en `backend/`.
 - **Frontend web:** React con Vite. Está en `frontend/`.
 - **Aplicación de escritorio:** Python con PySide6. Está en `escritorio/`. Usa la misma API que la web.
 - **Documentación técnica:** en `docs/`.
+
+Qué puede hacer el administrador:
+
+- **Resumen:** ver de un vistazo los vehículos en el taller, las citas de hoy, los clientes y las alertas de inventario.
+- **Inventario:** registrar, buscar, editar y eliminar refacciones, con su nivel de stock (Suficiente, Stock bajo o Crítico) y el valor del inventario.
+- **Clientes y vehículos:** registrarlos, buscarlos, darlos de baja y consultar el historial de servicios de cada vehículo.
+- **Citas:** agendarlas en una agenda por semana, cambiar su estado, registrar las refacciones usadas (se descuentan del inventario) e imprimir el ticket.
+
+## Capturas
+
+| Resumen (web) | Inventario (web) |
+|---|---|
+| ![Resumen general en la web](docs/interfaz/web-02-resumen.png) | ![Inventario en la web](docs/interfaz/web-03-inventario.png) |
+| **Ticket de una cita (web)** | **Resumen (escritorio)** |
+| ![Detalle de una cita con su ticket](docs/interfaz/web-07-ticket.png) | ![Resumen en la aplicación de escritorio](docs/interfaz/esc-02-resumen.png) |
+
+Todas las capturas, de la web y del escritorio, están en [`docs/interfaz/`](docs/interfaz/).
+
+## Video
+
+Video de presentación del sistema: el problema del taller, el sistema funcionando y sus resultados.
+
+[Ver el video en Google Drive](https://drive.google.com/drive/folders/1jP8EG-d_Op1VjW-ca72yLi2V9gBfeqxJ?usp=sharing)
 
 ## Integrantes y roles
 
@@ -42,6 +65,7 @@ Trabajamos con la metodología ágil **Scrum**, organizando el trabajo en sprint
 - **GitHub:** repositorio del código y los documentos.
 - **GitHub Projects:** tablero Kanban.
 - **WhatsApp:** comunicación rápida y coordinación diaria.
+- **Claude (Anthropic):** asistente de IA para diseño técnico, código, pruebas y documentación. Ver "Declaración de uso de IA".
 
 ## Estructura del repositorio
 
@@ -49,13 +73,16 @@ Trabajamos con la metodología ágil **Scrum**, organizando el trabajo en sprint
 - `/backend`: la API del sistema (`app/`) y sus pruebas automáticas (`tests/`).
 - `/frontend`: la aplicación web en React (`src/`): páginas, componentes y llamadas a la API.
 - `/escritorio`: la aplicación de escritorio en Python (PySide6), organizada en `modelos/`, `controladores/` y `vistas/` (MVC), con sus pruebas en `tests/`.
-- `/db`: `mqueen_estructura.sql`, la estructura de la base (sin datos) para crearla en otra computadora.
+- `/db`: los scripts de la base: estructura, datos de demostración, consultas y seguridad. Su orden de carga está en [`db/README.md`](db/README.md).
 - `/docs`: documentación técnica.
   - `database.md`: modelo de datos y reglas de negocio (RN-01 a RN-16).
-  - `requisitos.md`: requisitos funcionales y su trazabilidad.
+  - `requisitos.md`: requisitos, reglas, casos de uso y su trazabilidad hacia las pruebas.
   - `arquitectura.md`: capas, convenciones de la API y lista de endpoints.
+  - `pruebas-manuales.md`: las pruebas a mano de la web y del escritorio, con sus resultados.
   - `diseno/`: diagramas del diseño funcional y el diagrama de clases de la aplicación de escritorio (`diagrama_clases.puml`).
-  - `sql/`: scripts de datos de prueba y de cambios a la base.
+  - `interfaz/`: capturas de pantalla de la web y del escritorio.
+  - `sql/`: registro histórico de los cambios que se hicieron a la base del equipo.
+- `CONTRIBUTING.md`: convenciones de código, ramas, commits y la Definición de Terminado.
 
 ## Acuerdos de trabajo
 
@@ -75,8 +102,8 @@ Estos son los pasos para abrir el proyecto en otra computadora. Al final, cada q
 | Python | 3.11 o superior (el equipo usa 3.14) | Backend y aplicación de escritorio |
 | PostgreSQL | 18 (con `psql`, `createdb` y `pg_dump`) | La base de datos |
 | Node.js | 22.12 o superior | La aplicación web |
-| Librerías del backend | las de `backend/requirements.txt`: FastAPI, Uvicorn, SQLAlchemy 2, **psycopg 3**, Pydantic 2, python-dotenv, bcrypt, PyJWT, pytest y httpx | La API |
-| Librerías del escritorio | las de `escritorio/requirements.txt`: PySide6-Essentials y pytest | La aplicación de escritorio |
+| Librerías del backend | las de `backend/requirements.txt`: FastAPI, Uvicorn, SQLAlchemy 2, **psycopg 3**, Pydantic 2, python-dotenv, bcrypt, PyJWT, pytest, httpx y ruff | La API |
+| Librerías del escritorio | las de `escritorio/requirements.txt`: PySide6-Essentials, pytest y ruff | La aplicación de escritorio |
 
 - **Conector de la base:** el proyecto usa **PostgreSQL** (autorizado por el profesor) en lugar de MySQL, así que el conector es **psycopg 3**, que se instala con `backend/requirements.txt`. Ocupa el lugar del "MySQL connector".
 - Las librerías se instalan en el paso 4, cada parte en su propio entorno virtual.
@@ -94,18 +121,23 @@ Para subir cambios hay que ser colaborador del repositorio. Pídele acceso al du
 
 ### 3. Crear la base de datos
 
-Hay dos opciones. Cada comando pide la contraseña del usuario `postgres` de **tu** PostgreSQL. Si `createdb` o `psql` no se reconocen, usa la ruta completa: `& "C:\Program Files\PostgreSQL\18\bin\psql.exe" ...`.
+Los scripts están en `db/` y su explicación completa en [`db/README.md`](db/README.md). Cada comando pide la contraseña del usuario `postgres` de **tu** PostgreSQL.
 
-#### Opción A: base vacía, desde el repositorio
-
-El archivo `db/mqueen_estructura.sql` trae **solo la estructura** (el esquema `"BD"`, sus 6 tablas, llaves y reglas `CHECK`), sin datos. Desde la raíz del repositorio:
+**Usa el `psql` de PostgreSQL 18.** Los scripts se generaron con `pg_dump` 18 y empiezan con una línea `\restrict` que las versiones anteriores de `psql` no entienden. Para no depender del `PATH`, los comandos usan la ruta completa. Desde la raíz del repositorio:
 
 ```powershell
-createdb -U postgres "Boceto de BD para Mqueen"
-psql -U postgres -d "Boceto de BD para Mqueen" -f db\mqueen_estructura.sql
+$pg = "C:\Program Files\PostgreSQL\18\bin"
+& "$pg\createdb.exe" -U postgres "Boceto de BD para Mqueen"
+& "$pg\psql.exe" -U postgres -d "Boceto de BD para Mqueen" -f db\mqueen_estructura.sql
+& "$pg\psql.exe" -U postgres -d "Boceto de BD para Mqueen" -f db\02_datos.sql
 ```
 
-La base queda vacía, así que **enseguida hay que crear al administrador**; sin él no se puede iniciar sesión. Para eso, primero prepara el backend como dice "Cómo levantar el backend" (entorno virtual, `pip install -r requirements.txt` y `backend/.env`) y después:
+- `mqueen_estructura.sql` crea el esquema `"BD"` con sus 6 tablas, llaves y reglas `CHECK`, sin datos.
+- `02_datos.sql` carga los **datos de demostración**: 50 clientes, 54 vehículos, 35 citas y 36 refacciones, todos ficticios. Va **siempre después** de la estructura.
+- Si prefieres una base **vacía**, no cargues `02_datos.sql`.
+- Ninguno de los dos se ejecuta sobre una base que ya tiene el esquema `"BD"`: fallaría o duplicaría datos.
+
+Ningún script trae administrador ni contraseñas, así que **enseguida hay que crear al administrador**; sin él no se puede iniciar sesión. Para eso, primero prepara el backend como dice "Cómo levantar el backend" (entorno virtual, `pip install -r requirements.txt` y `backend/.env`) y después:
 
 ```powershell
 cd backend
@@ -113,32 +145,9 @@ cd backend
 python crear_admin.py           # pide nombre, usuario y contraseña (mínimo 8 caracteres)
 ```
 
-Con eso ya se entra a la web y al escritorio. El inventario, los clientes, los vehículos y las citas se capturan desde la aplicación.
+El orden completo queda así: cargar la estructura y los datos → preparar `backend/` (entorno virtual, librerías y `.env`) → `crear_admin.py` → arrancar la API → abrir la web o el escritorio.
 
-El orden completo queda así: cargar la estructura → preparar `backend/` (entorno virtual, librerías y `.env`) → `crear_admin.py` → arrancar la API → abrir la web o el escritorio.
-
-> El aviso del final ("no vuelvas a ejecutar los scripts de `docs/sql/`") **no** aplica a `db/mqueen_estructura.sql`: ese archivo es para crear una base **nueva y vacía**. No lo ejecutes sobre una base que ya tiene el esquema `"BD"`.
-
-#### Opción B: con los datos del equipo
-
-La base con datos **no está en el repositorio**: trae los datos del taller y no se publica. Se comparte como un archivo de respaldo, solo dentro del equipo y por un canal privado. **Nunca** se sube a GitHub. Para restaurarla hace falta la misma versión de PostgreSQL que la computadora donde se sacó el respaldo, o una más nueva.
-
-**Quien ya tiene la base** saca el respaldo (cambia `18` por su versión de PostgreSQL):
-
-```powershell
-& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -U postgres -d "Boceto de BD para Mqueen" -O -x -F c -f "$HOME\Desktop\mqueen.backup"
-```
-
-**Quien lo recibe** lo guarda en su Escritorio y lo carga:
-
-```powershell
-$pg = "C:\Program Files\PostgreSQL\18\bin"
-& "$pg\createdb.exe" -U postgres "Boceto de BD para Mqueen"
-& "$pg\pg_restore.exe" -U postgres -d "Boceto de BD para Mqueen" -O -x "$HOME\Desktop\mqueen.backup"
-```
-
-- Las dos opciones `-O -x` hacen que el respaldo no dependa del usuario ni de los permisos de la computadora original.
-- Después crea **tu propio** administrador con `python crear_admin.py`, como en la opción A.
+> El aviso del final ("no vuelvas a ejecutar los scripts de `docs/sql/`") se refiere a `docs/sql/`, **no** a `db/`: los scripts de `db/` son para crear una base **nueva**.
 
 ### 4. Levantar y probar todo
 
@@ -262,6 +271,76 @@ pytest
 ```
 
 Estas pruebas no abren ventanas ni usan la red: revisan el acceso a la API (con respuestas simuladas), los modelos (encapsulamiento, herencia y polimorfismo), los controladores, las validaciones y los formatos.
+
+| Qué se prueba | Cuántas | Cómo |
+|---|---|---|
+| Backend (API y reglas de negocio) | 137 | `pytest` en `backend/` |
+| Aplicación de escritorio | 42 | `pytest` en `escritorio/` |
+| Web, a mano | 44 | [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md) (PM-01 a PM-44) |
+| Escritorio, a mano | 12 | [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md) (EM-01 a EM-12) |
+
+Resultado de la última ejecución: pasaron todas, las 179 automáticas y las 56 manuales.
+
+Revisión del estilo del código:
+
+- **Python:** `ruff check .` desde `backend/` o `escritorio/`, con su entorno virtual activado.
+- **Web:** `npm run lint` desde `frontend/`.
+
+## Documentación
+
+| Documento | Qué tiene |
+|---|---|
+| [`docs/requisitos.md`](docs/requisitos.md) | Requisitos, reglas de negocio, casos de uso y qué pruebas cubren cada uno |
+| [`docs/database.md`](docs/database.md) | Modelo de datos y reglas de negocio RN-01 a RN-16 |
+| [`docs/arquitectura.md`](docs/arquitectura.md) | Capas del sistema, convenciones y lista de endpoints de la API |
+| [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md) | Pruebas a mano de la web y del escritorio |
+| [`db/README.md`](db/README.md) | Scripts de la base: estructura, datos, consultas y seguridad |
+| [`docs/diseno/`](docs/diseno/) | Casos de uso, diagrama de clases y mockups |
+| [`docs/interfaz/`](docs/interfaz/) | Capturas de pantalla |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Cómo contribuir: convenciones, ramas, commits y Definición de Terminado |
+| [`portafolio/`](portafolio/) | Documentos de las actividades del curso |
+
+## Mejoras futuras
+
+Cosas que quedaron fuera del alcance de esta versión y que serían el siguiente paso:
+
+- **Registro de entradas de inventario:** hoy se reabastece editando la cantidad de la refacción. Un registro de entradas guardaría la fecha, el proveedor y cuántas piezas llegaron.
+- **Baja lógica en inventario:** hoy una refacción que nunca se usó se elimina de verdad. Con baja lógica, como en clientes y vehículos, se podría ocultar sin borrarla.
+- **Límite de intentos de inicio de sesión:** bloquear por unos minutos después de varias contraseñas equivocadas.
+- **Vista de celular:** la web está hecha para pantallas de computadora; en un celular algunas tablas no caben.
+- **Aviso de `httpx` en las pruebas:** `pytest` termina con un aviso (`StarletteDeprecationWarning`) porque el `TestClient` de las pruebas usa `httpx` y la librería recomienda cambiarlo por `httpx2`. No afecta los resultados; el cambio de librería se dejó para no mover dependencias al final del proyecto.
+
+## Licencia y créditos
+
+El código se publica con la licencia **MIT**: cualquiera puede usarlo, copiarlo y modificarlo, siempre que conserve el aviso de derechos del equipo. El texto completo está en el archivo `LICENSE`.
+
+Hecho por el **equipo Mqueen** (grupo 4A) para el Proyecto Integrador I de la Universidad Tecnológica de Durango, para el Taller Mecánico Auto Green:
+
+- Rodolfo Urbina Avitia
+- Luis Francisco Ortega Alvarado
+- Diego Emmanuel Guzmán Reyes
+- Gabriel de Jesús Navar Díaz
+
+## Declaración de uso de IA
+
+**Herramienta:** Claude (Anthropic), usado a través de Claude Code en Visual Studio Code.
+
+**Para qué se usó:**
+
+- **Diseño técnico:** proponer cómo dividir el desarrollo en fases (backend, web, escritorio y cierre), qué archivos, rutas de la API y pruebas tendría cada una, y revisar el código de cada fase contra ese diseño y las reglas de negocio (RN-01 a RN-16).
+- **Código:** escribir el backend (FastAPI y SQLAlchemy), la aplicación web (React con Vite) y la aplicación de escritorio (PySide6, con MVC, herencia, polimorfismo y encapsulamiento), siguiendo los requisitos y las decisiones del equipo.
+- **Pruebas automáticas:** escribir las pruebas con `pytest` (137 del backend y 42 del escritorio).
+- **Documentación técnica:** borradores del `README.md`, la guía de instalación, `docs/arquitectura.md`, `docs/requisitos.md`, `docs/pruebas-manuales.md`, `CONTRIBUTING.md`, los scripts de `db/` y el diagrama de clases.
+- **Divulgación:** diseño visual del cartel y de la presentación, y las gráficas de resultados, siempre con los datos que obtuvo el equipo.
+
+**Lo que hizo el equipo:**
+
+- Definió el problema con el taller, los requisitos, las historias de usuario, las reglas de negocio y los mockups de las pantallas.
+- Aprobó cada diseño antes de programarlo y cada fase después de probarla en su propia computadora; los pull requests los revisó un compañero.
+- Corrió las 56 pruebas manuales y la validación con la encargada del taller (cuestionario SUS), y registró los resultados reales.
+- Estudió el código para poder explicarlo y modificarlo en vivo, con una guía de estudio y ejercicios.
+
+**Lo que no se hizo con IA:** los resultados de las pruebas manuales, la validación con el taller, las reflexiones y las conclusiones son del equipo, con datos reales.
 
 ## Problemas comunes
 

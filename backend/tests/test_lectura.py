@@ -77,11 +77,15 @@ def test_p1_5_relaciones_del_orm():
 
 
 def test_p1_6_estructura_intacta():
-    # El esquema BD debe seguir con sus 6 tablas: la app no crea ni borra tablas
+    # El esquema BD debe seguir con sus 6 tablas: la app no crea ni borra tablas.
+    # Solo se cuentan tablas reales: las vistas (como v_stock_bajo) también salen en information_schema.tables.
     db = SessionLocal()
     try:
         total = db.execute(
-            text("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'BD'")
+            text(
+                "SELECT COUNT(*) FROM information_schema.tables "
+                "WHERE table_schema = 'BD' AND table_type = 'BASE TABLE'"
+            )
         ).scalar_one()
         assert total == 6
     finally:

@@ -1,0 +1,8 @@
+# Configuración de ruff, el linter de Python del backend y del escritorio.
+# Se corre con "ruff check ." desde backend/ o escritorio/, con su entorno virtual activado.
+target-version = "py311"
+line-length = 120
+
+[lint]
+# Reglas por defecto de ruff: errores de sintaxis, nombres no definidos, imports sin usar, etc.
+select = ["E4", "E7", "E9", "F"]
