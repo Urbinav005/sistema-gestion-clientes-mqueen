@@ -103,7 +103,7 @@ Estos son los pasos para abrir el proyecto en otra computadora. Al final, cada q
 | PostgreSQL | 18 (con `psql`, `createdb` y `pg_dump`) | La base de datos |
 | Node.js | 22.12 o superior | La aplicación web |
 | Librerías del backend | las de `backend/requirements.txt`: FastAPI, Uvicorn, SQLAlchemy 2, **psycopg 3**, Pydantic 2, python-dotenv, bcrypt, PyJWT, pytest, httpx y ruff | La API |
-| Librerías del escritorio | las de `escritorio/requirements.txt`: PySide6-Essentials, pytest y ruff | La aplicación de escritorio |
+| Librerías del escritorio | las de `escritorio/requirements.txt`: PySide6-Essentials, pytest, ruff y PyInstaller | La aplicación de escritorio |
 
 - **Conector de la base:** el proyecto usa **PostgreSQL** (autorizado por el profesor) en lugar de MySQL, así que el conector es **psycopg 3**, que se instala con `backend/requirements.txt`. Ocupa el lugar del "MySQL connector".
 - Las librerías se instalan en el paso 4, cada parte en su propio entorno virtual.
@@ -253,6 +253,19 @@ python main.py
 - Para guardar un ticket como PDF, en "Imprimir ticket" elige la impresora "Microsoft Print to PDF".
 - La sesión vive solo mientras la aplicación está abierta: al cerrarla hay que volver a iniciar sesión.
 - Si la API corre en otra dirección, se indica con la variable de entorno `MQUEEN_API` (por ejemplo `$env:MQUEEN_API = "http://localhost:8000/api"`).
+
+### Generar el ejecutable (`Mqueen.exe`)
+
+El ejecutable abre la aplicación de escritorio con doble clic, sin instalar Python. Se genera con PyInstaller, que junta Python, PySide6 y el código en un solo archivo. Desde `escritorio/`, con su entorno virtual activado:
+
+```powershell
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name Mqueen --specpath build --runtime-hook empaquetado\salida_sin_consola.py main.py
+```
+
+- El archivo queda en `escritorio\dist\Mqueen.exe` (unos 37 MB). Las carpetas `build/` y `dist/` no se suben al repositorio.
+- El ejecutable es solo la aplicación de escritorio: el backend y PostgreSQL deben estar encendidos, igual que con `python main.py`. Si el backend está apagado, la aplicación lo avisa y no se cierra.
+- `empaquetado/salida_sin_consola.py` se ejecuta al abrir el `.exe`. Como el ejecutable no tiene consola, le da a Python un lugar donde escribir los mensajes de error, para que la red de seguridad siga funcionando.
+- La primera vez que se abre, Windows puede mostrar "Windows protegió su PC" porque el archivo no está firmado. Se elige "Más información" y después "Ejecutar de todas formas".
 
 ## Pruebas
 

@@ -3,3 +3,5 @@ PySide6-Essentials>=6.8,<7
 pytest>=8
 # ruff: linter de Python, solo para desarrollo (revisa el estilo y errores comunes)
 ruff>=0.8
+# pyinstaller: genera Mqueen.exe (la aplicación en un solo archivo), solo para empaquetar
+pyinstaller>=6.10

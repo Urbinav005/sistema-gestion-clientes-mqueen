@@ -13,3 +13,7 @@ __pycache__/
 
 # Dependencias del frontend
 node_modules/
+
+# Archivos que genera PyInstaller al crear Mqueen.exe (escritorio/)
+build/
+dist/
