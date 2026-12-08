@@ -264,7 +264,7 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed --name Mqueen --s
 
 - El archivo queda en `escritorio\dist\Mqueen.exe` (unos 37 MB). Las carpetas `build/` y `dist/` no se suben al repositorio.
 - El ejecutable es solo la aplicación de escritorio: el backend y PostgreSQL deben estar encendidos, igual que con `python main.py`. Si el backend está apagado, la aplicación lo avisa y no se cierra.
-- `empaquetado/salida_sin_consola.py` se ejecuta al abrir el `.exe`. Como el ejecutable no tiene consola, le da a Python un lugar donde escribir los mensajes de error, para que la red de seguridad siga funcionando.
+- `empaquetado/salida_sin_consola.py` se ejecuta al abrir el `.exe`. Como el ejecutable no tiene consola, manda los mensajes de error a `%TEMP%\Mqueen_errores.txt`, para que la red de seguridad siga funcionando y los errores se puedan revisar.
 - La primera vez que se abre, Windows puede mostrar "Windows protegió su PC" porque el archivo no está firmado. Se elige "Más información" y después "Ejecutar de todas formas".
 
 ## Pruebas
